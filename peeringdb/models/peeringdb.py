@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import ipaddress
 from typing import TYPE_CHECKING
 
@@ -153,8 +153,8 @@ class MultipleChoiceField(models.CharField):
 
 class BaseModel(models.Model):
     # No auto_add in this case as we want to keep PeeringDB's values
-    created = models.DateTimeField(default=datetime.datetime(1970, 1, 1, 0, 0, tzinfo=datetime.UTC))
-    updated = models.DateTimeField(default=datetime.datetime(1970, 1, 1, 0, 0, tzinfo=datetime.UTC))
+    created = models.DateTimeField(default=dt.datetime(1970, 1, 1, 0, 0, tzinfo=dt.UTC))
+    updated = models.DateTimeField(default=dt.datetime(1970, 1, 1, 0, 0, tzinfo=dt.UTC))
 
     class Meta:
         abstract = True
@@ -327,6 +327,7 @@ class Network(BaseModel):
     )
     website = URLField(blank=True)
     social_media = models.JSONField(default=dict, blank=True, null=True)
+    meta = models.JSONField(verbose_name="Metadata", default=dict, blank=True)
     looking_glass = URLField(blank=True)
     route_server = URLField(blank=True)
     notes = models.TextField(blank=True)
@@ -588,6 +589,7 @@ class NetworkIXLan(BaseModel):
     notes = models.CharField(max_length=255, blank=True)
     speed = models.PositiveIntegerField()
     operational = models.BooleanField(default=True)
+    meta = models.JSONField(verbose_name="Metadata", default=dict, blank=True)
     net = models.ForeignKey(
         to="peeringdb.Network",
         default=0,
