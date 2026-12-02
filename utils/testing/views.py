@@ -312,8 +312,11 @@ class ViewTestCases:
         def test_list_objects_with_permission(self):
             self.add_permissions("view")
 
-            # Try GET with permission
-            self.assertHttpStatus(self.client.get(self._get_url("list")), 200)
+            # Try GET with permission, without bulk actions the table must still be in the container that the quick search
+            # form targets
+            response = self.client.get(self._get_url("list"))
+            self.assertHttpStatus(response, 200)
+            self.assertIn('class="htmx-container"', response.content.decode())
 
         @override_settings(LOGIN_REQUIRED=True)
         def test_list_objects_htmx(self):
@@ -328,15 +331,6 @@ class ViewTestCases:
             self.assertNotIn("</html>", body.lower())
             self.assertNotIn("sidebar-menu", body)
             self.assertNotIn("navbar-brand", body)
-
-        @override_settings(LOGIN_REQUIRED=True)
-        def test_list_objects_view_only(self):
-            # without bulk actions the table must still be rendered inside the
-            # container targeted by the quick search form
-            self.add_permissions("view")
-            response = self.client.get(self._get_url("list"))
-            self.assertHttpStatus(response, 200)
-            self.assertIn('class="htmx-container"', response.content.decode())
 
     class PrimaryObjectViewTestCase(
         GetObjectViewTestCase,
