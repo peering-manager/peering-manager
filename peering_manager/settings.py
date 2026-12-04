@@ -428,7 +428,10 @@ MAILERS = {
         },
     }
 }
+# CC contacts are used as form choices as they are, so they must be (address, name) tuples
 EMAIL_CC_CONTACTS = EMAIL.get("CC_CONTACTS", [])
+if not all(isinstance(c, tuple) and len(c) == 2 for c in EMAIL_CC_CONTACTS):
+    raise ImproperlyConfigured("EMAIL['CC_CONTACTS'] must be a list of (address, name) tuples.")
 if EMAIL:
     SERVER_EMAIL = EMAIL.get("FROM_ADDRESS")
     EMAIL_SUBJECT_PREFIX = EMAIL.get("SUBJECT_PREFIX")
