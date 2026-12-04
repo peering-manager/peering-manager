@@ -516,11 +516,8 @@ class AutonomousSystem(PrimaryModel, PolicyMixin, JournalingMixin):
         """
         Returns a list of user defined CC contacts from settings
         """
-        # Contacts are normalised to (address, name) tuples in settings
-        return [
-            (address, address if name == address else f"{name} - {address}")
-            for address, name in settings.EMAIL_CC_CONTACTS
-        ]
+        # Contacts are validated as (address, name) tuples in settings
+        return [(address, f"{name} - {address}") for address, name in settings.EMAIL_CC_CONTACTS]
 
     def get_email_context(self):
         """

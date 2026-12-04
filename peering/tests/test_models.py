@@ -113,10 +113,10 @@ class AutonomousSystemTest(TestCase):
             str(self.autonomous_system),
         )
 
-    @override_settings(EMAIL_CC_CONTACTS=[("noc@example.com", "NOC"), ("plain@example.com", "plain@example.com")])
+    @override_settings(EMAIL_CC_CONTACTS=[("noc@example.com", "NOC"), ("netops@example.com", "NetOps Team")])
     def test_get_cc_email_contacts(self):
         self.assertListEqual(
-            [("noc@example.com", "NOC - noc@example.com"), ("plain@example.com", "plain@example.com")],
+            [("noc@example.com", "NOC - noc@example.com"), ("netops@example.com", "NetOps Team - netops@example.com")],
             self.autonomous_system.get_cc_email_contacts(),
         )
 
