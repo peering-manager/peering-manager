@@ -283,7 +283,7 @@ To enable filtering for a peering AS, we use a _tag_.
       {%- for tag in as.tags.all() if tag.slug == "filter-prefixes" and as.prefixes %}
       {#- If you want prefix filtering for an as, apply a tag  #}
     !
-    ! Prefix-lists for AS{{as.asn}} - {{as.name}}
+    ! Prefix-lists for AS{{as.asn}} - {{as.name | config_string}}
     !
         {%- for thisprefix in as.prefixes.ipv4 %}
     ip prefix-list {{p}}from-as{{as.asn}} permit {{thisprefix.prefix}}
@@ -322,10 +322,10 @@ To enable filtering for a peering AS, we use a _tag_.
     {%- for as in autonomous_systems %}
       {%- for tag in as.tags.all() if tag.slug == "filter-prefixes" and as.prefixes %}
     !
-    ! Prefix-list for AS{{as.asn}} - {{as.name}}
+    ! Prefix-list for AS{{as.asn}} - {{as.name | config_string}}
     !
     prefix-set {{p}}from-as{{as.asn}}
-      # AS{{as.asn}} - {{as.name}}
+      # AS{{as.asn}} - {{as.name | config_string}}
         {%- for thisprefix in as.prefixes.ipv4+as.prefixes.ipv6 %}
       {{thisprefix.prefix}}
       {%- if not thisprefix.exact %} le {{thisprefix['less-equal']}}{%-endif%}
@@ -334,7 +334,7 @@ To enable filtering for a peering AS, we use a _tag_.
     end-set
     !
     route-policy {{p}}prefixes-from-as{{as.asn}}
-      # AS{{as.asn}} - {{as.name}}
+      # AS{{as.asn}} - {{as.name | config_string}}
       if destination in {{p}}from-as{{as.asn}} then
         pass
       else
@@ -598,7 +598,7 @@ Now we define templates for the different platforms.
     !
     {#- Here the order of statements is important - adding communities is last so they do not get removed by a policy #}
     route-policy {{p}}as-{{as.asn}}-in
-      # {{as.name}}
+      # {{as.name | config_string}}
       apply {{p}}prefixes-from-as{{as.asn}}
       {%- for policy in as | iter_import_policies()%}
       apply {{p}}{{policy.name}}
@@ -612,7 +612,7 @@ Now we define templates for the different platforms.
     end-policy
     !
     route-policy {{p}}as-{{as.asn}}-out
-      # {{as.name}}
+      # {{as.name | config_string}}
     {%- for policy in as | iter_export_policies()%}
       apply {{p}}{{policy.name}}
     {%-endfor%}

@@ -24,7 +24,7 @@ ip community-list standard {{p}}comm-delete permit {{community.value}}
   {%- for tag in as.tags.all() if tag.slug == "filter-prefixes" and as.prefixes %}
 {#- If you want prefix filtering for an as, apply a tag  #}
 !
-! Prefix-lists for AS{{as.asn}} - {{as.name}}
+! Prefix-lists for AS{{as.asn}} - {{as.name | config_string}}
 !
     {%- for thisprefix in as.prefixes.ipv4 %}
 ip prefix-list {{p}}from-as{{as.asn}} permit {{thisprefix.prefix}}
