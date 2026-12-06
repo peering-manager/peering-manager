@@ -112,6 +112,7 @@ class APIViewTestCases:
             url = self._get_list_url()
             response = self.client.get(url, **self.header)
 
+            self.assertHttpStatus(response, status.HTTP_200_OK)
             self.assertEqual(len(response.data["results"]), self.model.objects.count())
 
         def test_list_objects_brief(self):
