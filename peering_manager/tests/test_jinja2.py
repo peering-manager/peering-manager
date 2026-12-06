@@ -725,11 +725,21 @@ class Jinja2FilterTestCase(TestCase):
         data = {"foo": "bar"}
         self.assertDictEqual(data, yaml.safe_load(FILTER_DICT["as_yaml"](data)))
         data = 1
-        self.assertEqual(data, json.loads(FILTER_DICT["as_json"](data)))
+        self.assertEqual(data, yaml.safe_load(FILTER_DICT["as_yaml"](data)))
         data = RoutingPolicy.objects.all()
-        self.assertIsInstance(json.loads(FILTER_DICT["as_json"](data)), list)
-        data = RoutingPolicy.objects.first()
-        self.assertIsInstance(json.loads(FILTER_DICT["as_json"](data)), dict)
+        loaded = yaml.safe_load(FILTER_DICT["as_yaml"](data))
+        self.assertIsInstance(loaded, list)
+        self.assertEqual(sorted(p.slug for p in data), sorted(i["slug"] for i in loaded))
+        data = RoutingPolicy.objects.get(slug="reject-all")
+        loaded = yaml.safe_load(FILTER_DICT["as_yaml"](data))
+        self.assertIsInstance(loaded, dict)
+        self.assertEqual("reject-all", loaded["slug"])
+        self.assertEqual("Reject All", loaded["name"])
+
+        # YAML specific options
+        self.assertEqual("a: 1\nb: 2\n", FILTER_DICT["as_yaml"]({"b": 2, "a": 1}))
+        self.assertEqual("b: 2\na: 1\n", FILTER_DICT["as_yaml"]({"b": 2, "a": 1}, sort_keys=False))
+        self.assertEqual("a:\n    b: 1\n", FILTER_DICT["as_yaml"]({"a": {"b": 1}}, indent=4))
 
     def test_indent(self):
         data = "a\nb\nc"
