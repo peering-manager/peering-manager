@@ -58,6 +58,9 @@ class TestCiscoType7Cipher(TestCase):
         self.assertTrue(self.cipher.is_encrypted(value=encrypted))
         self.assertFalse(self.cipher.is_encrypted(value=self.plain_password))
         self.assertFalse(self.cipher.is_encrypted(value=""))
+        for malformed in ("7 ", "7 08224", "7 FF00", f"{encrypted}\nend"):
+            self.assertFalse(self.cipher.is_encrypted(value=malformed))
+            self.assertEqual(malformed, self.cipher.decrypt(self.cipher.encrypt(value=malformed)))
 
     def test_encrypt_already_encrypted(self):
         encrypted = self.cipher.encrypt(value=self.plain_password)
@@ -109,6 +112,9 @@ class TestJuniperType9Cipher(TestCase):
         self.assertTrue(self.cipher.is_encrypted(value=encrypted))
         self.assertFalse(self.cipher.is_encrypted(value=self.plain_password))
         self.assertFalse(self.cipher.is_encrypted(value=""))
+        for malformed in ("$9$", "$9$abc", f"{encrypted}\nend"):
+            self.assertFalse(self.cipher.is_encrypted(value=malformed))
+            self.assertEqual(malformed, self.cipher.decrypt(self.cipher.encrypt(value=malformed)))
 
     def test_encrypt_already_encrypted(self):
         encrypted = self.cipher.encrypt(value=self.plain_password)
@@ -176,10 +182,17 @@ class TestAristaType7Cipher(TestCase):
         self.assertEqual(decrypted, "")
 
     def test_is_encrypted(self):
-        encrypted = self.cipher.encrypt(value=self.plain_password, key=self.encryption_key)
-        self.assertTrue(self.cipher.is_encrypted(value=encrypted))
-        self.assertFalse(self.cipher.is_encrypted(value=self.plain_password))
-        self.assertFalse(self.cipher.is_encrypted(value=""))
+        key = self.encryption_key
+        encrypted = self.cipher.encrypt(value=self.plain_password, key=key)
+        self.assertTrue(self.cipher.is_encrypted(value=encrypted, key=key))
+        self.assertFalse(self.cipher.is_encrypted(value=encrypted, key="192.0.2.2"))
+        self.assertFalse(self.cipher.is_encrypted(value=self.plain_password, key=key))
+        self.assertFalse(self.cipher.is_encrypted(value="", key=key))
+        for malformed in ("7 ", "7 abc", f"{encrypted}\nend"):
+            self.assertFalse(self.cipher.is_encrypted(value=malformed, key=key))
+            self.assertEqual(malformed, self.cipher.decrypt(self.cipher.encrypt(malformed, key), key))
+        with self.assertRaises(ValueError):
+            self.cipher.decrypt(value=encrypted)
 
     def test_encrypt_already_encrypted(self):
         encrypted = self.cipher.encrypt(value=self.plain_password, key=self.encryption_key)

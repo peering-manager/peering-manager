@@ -101,21 +101,9 @@ class JuniperType9Cipher(PasswordCipher):
     The key parameter is not used for this algorithm.
     """
 
-    def is_encrypted(self, value: str) -> bool:
-        """Check if a value is Juniper Type 9 encrypted."""
-        if not value:
-            return False
-        return value.startswith(MAGIC)
+    magic = MAGIC
 
-    def decrypt(self, value: str, key: str = "") -> str:
-        """
-        Decrypt a Juniper Type 9 encrypted password.
-        """
-        if not value:
-            return ""
-        if not self.is_encrypted(value):
-            return value
-
+    def _decrypt(self, value: str, key: str) -> str:
         chars = value.split(MAGIC, 1)[1]
         first, chars = _nibble(chars, 1)
         _, chars = _nibble(chars, EXTRA[first])

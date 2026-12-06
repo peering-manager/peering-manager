@@ -5,7 +5,6 @@
 # https://github.com/aristanetworks/avd/blob/devel/python-avd/pyavd/_utils/password_utils/
 
 import base64
-import binascii
 
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
@@ -178,13 +177,7 @@ class AristaType7Cipher(PasswordCipher):
     Arista Type 7 password encryption/decryption implementation.
     """
 
-    def is_encrypted(self, value: str) -> bool:
-        """
-        Check if a value is Arista Type 7 encrypted.
-        """
-        if not value:
-            return False
-        return value.startswith(MAGIC)
+    magic = MAGIC
 
     def decrypt(self, value: str, key: str = "") -> str:
         """
@@ -192,17 +185,12 @@ class AristaType7Cipher(PasswordCipher):
 
         The key is used for decryption, usually derived from <NEIGHBOR_IP>.
         """
-        if not value:
-            return ""
-        if not key:
+        if value and not key:
             raise ValueError("Key is required for Arista Type 7")
-        if not self.is_encrypted(value):
-            return value
+        return super().decrypt(value, key=key)
 
-        try:
-            data = base64.b64decode(value[len(MAGIC) :])
-        except binascii.Error:
-            return value
+    def _decrypt(self, value: str, key: str) -> str:
+        data = base64.b64decode(value[len(MAGIC) :], validate=True)
 
         key_bytes = bytes(f"{key}_passwd", encoding="UTF-8")
         hashed_key = _hashkey(key_bytes)
@@ -230,7 +218,7 @@ class AristaType7Cipher(PasswordCipher):
             return ""
         if not key:
             raise ValueError("Key is required for Arista Type 7")
-        if self.is_encrypted(value=value):
+        if self.is_encrypted(value, key=key):
             return value
 
         data = bytes(value, encoding="UTF-8")
