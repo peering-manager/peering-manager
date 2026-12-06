@@ -13,7 +13,7 @@ from devices.models import Configuration, Platform, Router
 from extras.models import ExportTemplate, Tag
 from messaging.models import Contact, ContactAssignment, ContactRole, Email
 from net.enums import ConnectionStatus
-from net.models import Connection
+from net.models import BFD, Connection
 from peering.enums import BGPGroupStatus, BGPSessionStatus
 from peering.models import (
     AutonomousSystem,
@@ -23,11 +23,12 @@ from peering.models import (
     InternetExchangePeeringSession,
 )
 from peering.tests.mocked_data import mocked_subprocess_popen, mocked_subprocess_popen_as_list
+from peering.tests.test_services import PeeringServicesTestMixin
 from peering_manager.enums import IPFamily
 from peering_manager.jinja2 import FILTER_DICT, render_jinja2
 from peeringdb.enums import Protocol
 from peeringdb.models import InternetExchange as PeeringDBInternetExchange
-from peeringdb.models import IXLan, IXLanPrefix
+from peeringdb.models import IXLan, IXLanPrefix, NetworkIXLan
 from peeringdb.models import Organization as PeeringDBOrganization
 
 
@@ -931,3 +932,109 @@ class Jinja2FilterTestCase(TestCase):
             password,
             FILTER_DICT["encrypt_password"](password, no_algo_router),
         )
+
+
+class Jinja2FilterEdgeCaseTestCase(TestCase):
+    """
+    How some filters handle awkward input.
+    """
+
+    def test_quote_embedded_quote_char(self):
+        # quote() does not escape the quote character when it appears in the value
+        # (documented in docs/templating/jinja2/filters.md)
+        self.assertEqual('"a"b"', FILTER_DICT["quote"]('a"b'))
+        self.assertEqual("'it's'", FILTER_DICT["quote"]("it's", "'"))
+
+    def test_unique_items_list(self):
+        # unique_items() on a list keeps the first item for each field value, in
+        # order, and skips items without the field
+        policies = [
+            RoutingPolicy(name="A", slug="a", weight=1),
+            RoutingPolicy(name="B", slug="b", weight=1),
+            Tag(name="No weight", slug="no-weight"),
+            RoutingPolicy(name="C", slug="c", weight=2),
+        ]
+        self.assertEqual(
+            [policies[0], policies[3]],
+            FILTER_DICT["unique_items"](policies, "weight"),
+        )
+        self.assertEqual([], FILTER_DICT["unique_items"]([], "weight"))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["unique_items"](12345, "weight")
+
+
+class Jinja2FilterPeeringDBTestCase(PeeringServicesTestMixin, TestCase):
+    """
+    Filters that rely on PeeringDB records. In the mixin, `affiliated_network` and
+    `peer_network` share one IXLAN and one facility, and `affiliated_as` is the
+    local AS of the IXP linked to that IXLAN.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.peer_as = AutonomousSystem.objects.create(asn=cls.peer_network.asn, name="Peer AS")
+        cls.peer_netixlan = NetworkIXLan.objects.get(net=cls.peer_network)
+        cls.router = Router.objects.create(name="bfd-router", hostname="bfd.example.com")
+        cls.bfd = BFD.objects.create(
+            name="Default",
+            slug="default",
+            minimum_transmit_interval=300,
+            minimum_receive_interval=300,
+            detection_multiplier=3,
+        )
+
+    def add_peer_sessions(self, **kwargs):
+        for address in ("192.0.2.1", "2001:db8::1"):
+            InternetExchangePeeringSession.objects.create(
+                autonomous_system=self.peer_as, ixp_connection=self.connection, ip_address=address, **kwargs
+            )
+
+    def test_ixps(self):
+        self.assertEqual([], list(FILTER_DICT["ixps"](self.peer_as, self.affiliated_as)))
+        self.add_peer_sessions()
+        self.assertEqual([self.ix], list(FILTER_DICT["ixps"](self.peer_as, self.affiliated_as)))
+        self.assertEqual([], list(FILTER_DICT["ixps"](self.affiliated_as, self.peer_as)))
+
+    def test_shared_ixps(self):
+        # The first call is the documented usage: autonomous_system | shared_ixps(local_as)
+        self.assertEqual([self.ix], list(FILTER_DICT["shared_ixps"](self.peer_as, self.affiliated_as)))
+        self.assertEqual([self.ix], list(FILTER_DICT["shared_ixps"](self.affiliated_as, self.peer_network)))
+        self.assertEqual([self.ix], list(FILTER_DICT["shared_ixps"](self.peer_network, self.affiliated_as)))
+        # With two autonomous systems, only IXPs whose local AS is `other` are returned
+        self.assertEqual([], list(FILTER_DICT["shared_ixps"](self.affiliated_as, self.peer_as)))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["shared_ixps"](self.peer_network, self.affiliated_network)
+
+    def test_shared_facilities(self):
+        for value, other in (
+            (self.affiliated_as, self.peer_as),
+            (self.affiliated_network, self.peer_network),
+            (self.peer_as, self.affiliated_network),
+        ):
+            with self.subTest(value=value, other=other):
+                self.assertEqual([self.facility], list(FILTER_DICT["shared_facilities"](value, other)))
+        for value, other in (("AS65000", self.peer_as), (self.peer_as, "AS65000")):
+            with self.subTest(value=value, other=other), self.assertRaises(ValueError):
+                FILTER_DICT["shared_facilities"](value, other)
+
+    def test_missing_sessions(self):
+        self.assertEqual([self.peer_netixlan], list(FILTER_DICT["missing_sessions"](self.peer_as, self.affiliated_as)))
+        self.assertEqual(
+            [self.peer_netixlan], list(FILTER_DICT["missing_sessions"](self.peer_as, self.affiliated_as, self.ix))
+        )
+        self.add_peer_sessions()
+        self.assertEqual([], list(FILTER_DICT["missing_sessions"](self.peer_as, self.affiliated_as)))
+        for value, other in (("AS65000", self.peer_network), (self.peer_network, "AS65000")):
+            with self.subTest(value=value, other=other), self.assertRaises(ValueError):
+                FILTER_DICT["missing_sessions"](value, other)
+
+    def test_bfds(self):
+        self.connection.router = self.router
+        self.connection.save()
+        self.assertEqual([], list(FILTER_DICT["bfds"](self.router)))
+        self.add_peer_sessions(bfd=self.bfd)
+        # Two sessions use the same BFD, it is returned once
+        self.assertEqual([self.bfd], list(FILTER_DICT["bfds"](self.router)))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["bfds"](self.connection)
