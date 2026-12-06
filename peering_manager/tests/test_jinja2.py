@@ -560,6 +560,13 @@ class Jinja2FilterTestCase(TestCase):
         for i in (None, "", [], {}):
             self.assertEqual("", FILTER_DICT["quote"](i))
 
+    def test_config_string(self):
+        self.assertEqual("UAB CGATES", FILTER_DICT["config_string"]('UAB "CGATES"'))
+        self.assertEqual("ab", FILTER_DICT["config_string"]("a'\\*\n\r\t\v\f\x00\x1b\x7f\x85\u2028\u2029b"))
+        self.assertEqual("Téle_à_çiu", FILTER_DICT["config_string"]("Téle_à_çiu"))
+        self.assertEqual("12345", FILTER_DICT["config_string"](12345))
+        self.assertEqual("", FILTER_DICT["config_string"](None))
+
     def test_tags(self):
         self.assertEqual(3, FILTER_DICT["tags"](self.a_s).count())
         self.assertEqual(0, FILTER_DICT["tags"](self.ixp).count())

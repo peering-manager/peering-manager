@@ -502,7 +502,7 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
           delete neighbor {{ session | ip }}
           {%- if session.enabled or disabled or 'maintenance' in session.status %}
           neighbor {{ session | ip }} {
-            description "{{ session.autonomous_system.name }}"
+            description "{{ session.autonomous_system.name | config_string }}"
             {%- if disabled %}
             admin-state disable
             {%- endif %}
@@ -583,7 +583,7 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
           {%- set disabled = session.status == 'disabled' %}
           {%- if session.enabled or disabled or 'maintenance' in session.status %}
           neighbor {{ session | ip }} {
-            description "{{ session.autonomous_system.name }}"
+            description "{{ session.autonomous_system.name | config_string }}"
             {%- if disabled %}
             admin-state disable
             {%- endif %}

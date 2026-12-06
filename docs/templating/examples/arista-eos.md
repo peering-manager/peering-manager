@@ -23,7 +23,7 @@ router bgp {{ local_as.asn }}
   {%- for session in internet_exchange | sessions %}
    neighbor {{ session | ip }} peer-group peer-ixp-{{ internet_exchange.slug }}-v{{ session | ip_version }}
    neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
-   neighbor {{ session | ip }} description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name }}"
+   neighbor {{ session | ip }} description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | config_string }}"
     {%- if session | max_prefix %}
    neighbor {{ session | ip }} maximum-routes {{ session | max_prefix }}
     {%- endif %}

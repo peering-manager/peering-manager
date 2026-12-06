@@ -48,6 +48,15 @@ device using the protocol defined by the NAPALM driver (can be SSH, HTTP, …).
 If Peering Manager is used to generate complete or partial configurations and
 push them to routers, this task can be automated using the given command.
 
+!!! warning
+    This command commits the configuration, and no person checks the changes
+    first. Templates write data from outside sources into the configuration,
+    for example the name of an autonomous system that Peering Manager gets
+    from PeeringDB. The owner of the PeeringDB record controls this name. Pass
+    each value from an outside source through a filter such as
+    [`config_string`](../templating/jinja2/filters.md#config_string) before you
+    automate the deployment.
+
 ```no-highlight
 # venv/bin/python3 manage.py configure_routers --no-commit-check
 ```

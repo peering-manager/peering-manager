@@ -24,7 +24,7 @@ protocols {
       {%- if not session.enabled %}{#- Junos>=19.1 #}
                 shutdown;
       {%- endif %}
-                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name }}";
+                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | config_string }}";
       {%- if family == 6 and session.autonomous_system.ipv6_max_prefixes > 0 %}
                 family inet6 {
                     unicast {
@@ -82,7 +82,7 @@ protocols {
       {%- if not session.enabled %}{#- Junos>=19.1 #}
                 shutdown;
       {%- endif %}
-                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name }}";
+                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | config_string }}";
       {%- if family == 6 and session.autonomous_system.ipv6_max_prefixes > 0 %}
                 family inet6 {
                     unicast {

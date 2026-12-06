@@ -730,6 +730,16 @@ def quote(value, char='"'):
     return f"{char}{value}{char}"
 
 
+def config_string(value: object) -> str:
+    """
+    Removes quotes, backslashes, asterisks and line breaks from a value.
+    """
+    if value is None:
+        return ""
+    # Unicode categories: Cc = control characters (LF, CR, tab, ...), Zl = line separator, Zp = paragraph separator
+    return "".join(c for c in str(value) if c not in "\"'\\*" and unicodedata.category(c) not in {"Cc", "Zl", "Zp"})
+
+
 def tags(value):
     """
     Returns an iterable containing tags associated with an object."
@@ -862,6 +872,7 @@ FILTER_DICT = {
     # Generics
     "safe_string": safe_string,
     "quote": quote,
+    "config_string": config_string,
     "tags": tags,
     "has_tag": has_tag,
     "has_not_tag": has_not_tag,
