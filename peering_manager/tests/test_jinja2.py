@@ -1,5 +1,6 @@
 import ipaddress
 import json
+from unittest.mock import patch
 
 import yaml
 from django.contrib.contenttypes.models import ContentType
@@ -21,8 +22,13 @@ from peering.models import (
     InternetExchange,
     InternetExchangePeeringSession,
 )
+from peering.tests.mocked_data import mocked_subprocess_popen, mocked_subprocess_popen_as_list
 from peering_manager.enums import IPFamily
 from peering_manager.jinja2 import FILTER_DICT, render_jinja2
+from peeringdb.enums import Protocol
+from peeringdb.models import InternetExchange as PeeringDBInternetExchange
+from peeringdb.models import IXLan, IXLanPrefix
+from peeringdb.models import Organization as PeeringDBOrganization
 
 
 class Jinja2SandboxTestCase(TestCase):
@@ -514,11 +520,85 @@ class Jinja2FilterTestCase(TestCase):
         self.assertEqual(1, FILTER_DICT["ixp_peers"](self.router).count())
         self.assertEqual(1, FILTER_DICT["ixp_peers"](self.router, "test-ixp").count())
 
-    def test_prefix_list(self):
-        pass
+    @patch("peering.functions.subprocess.Popen", side_effect=mocked_subprocess_popen)
+    def test_prefix_list(self, mocked_popen):
+        a_s = AutonomousSystem.objects.create(asn=65537, name="Mocked", irr_as_set="AS-MOCKED")
+        self.assertEqual(
+            {
+                "ipv6": [{"prefix": "2001:db8::/32", "exact": True}],
+                "ipv4": [{"prefix": "203.0.113.0/24", "exact": True}],
+            },
+            FILTER_DICT["prefix_list"](a_s),
+        )
+        # The prefixes are now stored, so the next calls must not call the resolver again
+        calls = mocked_popen.call_count
+        self.assertEqual([{"prefix": "2001:db8::/32", "exact": True}], FILTER_DICT["prefix_list"](a_s, family=6))
+        self.assertEqual([{"prefix": "203.0.113.0/24", "exact": True}], FILTER_DICT["prefix_list"](a_s, family=4))
+        self.assertEqual(calls, mocked_popen.call_count)
 
-    def test_as_list(self):
-        pass
+        # An AS-SET without any prefix gives empty lists
+        empty = AutonomousSystem.objects.create(asn=65538, name="Empty", irr_as_set="AS-NOPREFIXES")
+        self.assertEqual({"ipv6": [], "ipv4": []}, FILTER_DICT["prefix_list"](empty))
+        self.assertEqual([], FILTER_DICT["prefix_list"](empty, family=6))
+        self.assertEqual([], FILTER_DICT["prefix_list"](empty, family=4))
+
+        # A failing IRR lookup does not raise: the filter returns empty lists and `prefixes_updated` stays unset, so a
+        # later call retries
+        failing = AutonomousSystem.objects.create(asn=65539, name="Failing", irr_as_set="AS-ERROR")
+        self.assertEqual({"ipv6": [], "ipv4": []}, FILTER_DICT["prefix_list"](failing))
+        failing.refresh_from_db()
+        self.assertIsNone(failing.prefixes_updated)
+
+        # Only AS and IXP have prefixes
+        with self.assertRaises(ValueError):
+            FILTER_DICT["prefix_list"](self.router)
+
+    def test_prefix_list_ixp(self):
+        # Not linked to PeeringDB
+        self.assertEqual({}, FILTER_DICT["prefix_list"](self.ixp))
+        self.assertEqual([], FILTER_DICT["prefix_list"](self.ixp, family=6))
+        self.assertEqual([], FILTER_DICT["prefix_list"](self.ixp, family=4))
+
+        org = PeeringDBOrganization.objects.create(name="Org")
+        pdb_ix = PeeringDBInternetExchange.objects.create(name="PDB IX", org=org)
+        ixlan = IXLan.objects.create(ix=pdb_ix, name="LAN")
+        IXLanPrefix.objects.create(prefix="2001:db8:1::/64", protocol=Protocol.IPV6, ixlan=ixlan)
+        IXLanPrefix.objects.create(prefix="192.0.2.0/24", protocol=Protocol.IPV4, ixlan=ixlan)
+        linked = InternetExchange.objects.create(
+            local_autonomous_system=self.local_as,
+            name="Linked IXP",
+            slug="linked-ixp",
+            peeringdb_ixlan=ixlan,
+        )
+        self.assertEqual(
+            {"ipv6": ["2001:db8:1::/64"], "ipv4": ["192.0.2.0/24"]},
+            FILTER_DICT["prefix_list"](linked),
+        )
+        self.assertEqual(["2001:db8:1::/64"], FILTER_DICT["prefix_list"](linked, family=6))
+        self.assertEqual(["192.0.2.0/24"], FILTER_DICT["prefix_list"](linked, family=4))
+
+    @patch("peering.functions.subprocess.Popen", side_effect=mocked_subprocess_popen_as_list)
+    def test_as_list(self, mocked_popen):
+        a_s = AutonomousSystem.objects.create(asn=65535, name="Mocked", irr_as_set="AS-MOCKED")
+        # The AS is added to the list resolved from its AS-SET
+        self.assertEqual([65535, 65537, 65538, 65539], FILTER_DICT["as_list"](a_s))
+        # Stored on the AS, which is then reused instead of calling the resolver again
+        a_s.refresh_from_db()
+        self.assertEqual([65535, 65537, 65538, 65539], a_s.as_list)
+        calls = mocked_popen.call_count
+        self.assertEqual([65535, 65537, 65538, 65539], FILTER_DICT["as_list"](a_s))
+        self.assertEqual(calls, mocked_popen.call_count)
+
+        # Several AS-SETs are merged without duplicates
+        overlap = AutonomousSystem.objects.create(asn=65536, name="Overlap", irr_as_set="AS-MOCKED AS-MOCKED-OVERLAP")
+        self.assertEqual([65536, 65537, 65538, 65539, 65540], FILTER_DICT["as_list"](overlap))
+
+        # No AS-SET means an empty list
+        self.assertEqual([], FILTER_DICT["as_list"](AutonomousSystem.objects.create(asn=65540, name="None")))
+
+        # Only AS have an AS list
+        with self.assertRaises(ValueError):
+            FILTER_DICT["as_list"](self.router)
 
     def test_strip_irr_sources(self):
         result = FILTER_DICT["strip_irr_sources"](self.a_s)
