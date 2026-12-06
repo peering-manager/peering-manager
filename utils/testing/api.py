@@ -186,7 +186,7 @@ class APIViewTestCases:
             instance.refresh_from_db()
             self.assertInstanceEqual(
                 instance,
-                self.update_data,
+                update_data,
                 exclude=self.validation_excluded_fields,
                 api=True,
             )
