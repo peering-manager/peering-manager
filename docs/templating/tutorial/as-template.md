@@ -37,7 +37,7 @@ prefixes for an AS.
     ! Prefix-list for AS{{as.asn}}
     !
     prefix-set from-as{{as.asn}}
-      # {{as.name}}
+      # {{as.name | config_string}}
       {%- for thisprefix in as.prefixes.ipv4+as.prefixes.ipv6 %}
         {{thisprefix.prefix}}
         {%- if not thisprefix.exact %} le {{thisprefix['less-equal']}}{%-endif%}
@@ -46,7 +46,7 @@ prefixes for an AS.
     end-set
     !
     route-policy prefixes-from-as{{as.asn}}
-      # {{as.name}}
+      # {{as.name | config_string}}
       if destination in from-as{{as.asn}} then
         pass
       else
@@ -79,7 +79,7 @@ prefixes for an AS.
       {%- if as | has_tag("prefix-filter") and as.prefixes}
     !
     ! Prefix-lists for AS{{as.asn}}
-    ! {{as.name}}
+    ! {{as.name | config_string}}
     !
     no ip prefix-list from-as{{as.asn}}
         {%- for thisprefix in as.prefixes.ipv4 %}

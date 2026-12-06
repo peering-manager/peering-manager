@@ -29,7 +29,7 @@ This is a template as used by [AS200249](https://www.peeringdb.com/net/31954) wh
 {%- set rule_start = 10 -%}
 {%- for as in asns[city] -%}
 set policy as-path-list PEERS-{{ city | upper }} rule {{ rule_start + loop.index0 }} action permit
-set policy as-path-list PEERS-{{ city | upper }} rule {{ rule_start + loop.index0 }} description "Peer {{ as.name }} |{{ city | capitalize }}"
+set policy as-path-list PEERS-{{ city | upper }} rule {{ rule_start + loop.index0 }} description "Peer {{ as.name | as_ascii | config_string }} |{{ city | capitalize }}"
 set policy as-path-list PEERS-{{ city | upper }} rule {{ rule_start + loop.index0 }} regex "200249 {{ as.asn }}"
 {% endfor %}
 {%- endfor -%}

@@ -833,7 +833,7 @@ This part is the creation of communities. For every community we want to set on 
 {%- for as in autonomous_systems %}
         {%- for tag in as.tags.all() if tag.slug == "filter-prefixes-v4" %}
 
-        # IPv4 Prefix-lists for AS{{as.asn}} - {{as.name}}
+        # IPv4 Prefix-lists for AS{{as.asn}} - {{as.name | config_string}}
         {%- if delete_config %}
         delete policy-statement "{{p}}FROM-AS{{as.asn}}-V4"
         {%- endif %}
@@ -872,7 +872,7 @@ This part is the creation of communities. For every community we want to set on 
         {%- endfor %}
         {%- for tag in as.tags.all() if tag.slug == "filter-prefixes-v6" %}
 
-        # IPv6 Prefix-lists for AS{{as.asn}} - {{as.name}}
+        # IPv6 Prefix-lists for AS{{as.asn}} - {{as.name | config_string}}
         {%- if delete_config %}
         delete policy-statement "{{p}}FROM-AS{{as.asn}}-V6"
         {%- endif %}

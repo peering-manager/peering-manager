@@ -114,7 +114,7 @@ end-policy
 ! Prefix-list for AS{{as.asn}}
 !
 prefix-set from-as{{as.asn}}
-  # {{as.name}}
+  # {{as.name | config_string}}
 {%- for thisprefix in as.prefixes.ipv4+as.prefixes.ipv6 %}
   {{thisprefix.prefix}}
   {%- if not thisprefix.exact %} le {{thisprefix['less-equal']}}{%-endif%}
@@ -123,7 +123,7 @@ prefix-set from-as{{as.asn}}
 end-set
 !
 route-policy prefixes-from-as{{as.asn}}
-  # {{as.name}}
+  # {{as.name | config_string}}
   if destination in from-as{{as.asn}} then
     pass
   else
@@ -221,7 +221,7 @@ end-set
 !
 {#- Here the order of statements is important - adding communities is last so they do not get removed by a policy #}
 route-policy as-{{as.asn}}-in
-  # {{as.name}}
+  # {{as.name | config_string}}
   apply prefixes-from-as{{as.asn}}
 {%- for policy in as | iter_import_policies()%}
   apply {{policy.name}}
@@ -239,7 +239,7 @@ route-policy as-{{as.asn}}-in
 end-policy
 !
 route-policy as-{{as.asn}}-out
-  # {{as.name}}
+  # {{as.name | config_string}}
 {%- for policy in as | iter_export_policies()%}
   apply {{policy.name}}
 {%-endfor%}
