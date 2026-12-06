@@ -104,7 +104,10 @@ class JuniperType9Cipher(PasswordCipher):
     magic = MAGIC
 
     def _decrypt(self, value: str, key: str) -> str:
-        chars = value.split(MAGIC, 1)[1]
+        chars = value[len(MAGIC) :]
+        # The decoder skips the random characters after the salt, so check them here
+        if not set(chars) <= ALPHA_NUM.keys():
+            raise ValueError("Invalid Juniper Type 9 string")
         first, chars = _nibble(chars, 1)
         _, chars = _nibble(chars, EXTRA[first])
         previous = first

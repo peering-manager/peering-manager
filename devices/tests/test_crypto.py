@@ -112,7 +112,7 @@ class TestJuniperType9Cipher(TestCase):
         self.assertTrue(self.cipher.is_encrypted(value=encrypted))
         self.assertFalse(self.cipher.is_encrypted(value=self.plain_password))
         self.assertFalse(self.cipher.is_encrypted(value=""))
-        for malformed in ("$9$", "$9$abc", f"{encrypted}\nend"):
+        for malformed in ("$9$", "$9$abc", f"{encrypted}\nend", '$9$O"\n;RyKXxdsYoX7wg4aHk'):
             self.assertFalse(self.cipher.is_encrypted(value=malformed))
             self.assertEqual(malformed, self.cipher.decrypt(self.cipher.encrypt(value=malformed)))
 
