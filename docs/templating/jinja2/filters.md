@@ -83,7 +83,7 @@ Examples:
 {{ fc(contact) }}
 ```
 
-## `safe_string`
+## `as_ascii`
 
 Converts a string to ASCII. Accented characters lose their accent, and the
 characters that have no ASCII form are removed. Use it when a platform does not
@@ -92,10 +92,13 @@ accept non-ASCII characters.
 This filter does not remove quotes or control characters. To write a value
 inside a quoted string, also use [`config_string`](#config_string).
 
+`safe_string` is the older name of this filter. It stays available for
+existing templates.
+
 Example:
 
 ```no-highlight
-description "Peering: AS{{ a_s.asn }} {{ a_s.name | safe_string | config_string }}"
+description "Peering: AS{{ a_s.asn }} {{ a_s.name | as_ascii | config_string }}"
 ```
 
 ## `quote`

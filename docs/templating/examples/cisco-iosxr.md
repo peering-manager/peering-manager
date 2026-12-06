@@ -7,7 +7,7 @@ router bgp {{ local_as.asn }}
     {%- if session.enabled %}
    neighbor {{ session | ip }}
    remote-as {{ session.autonomous_system.asn }}
-   description {{ session.autonomous_system.name | safe_string }}
+   description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
    password encrypted {{ session.encrypted_password | cisco_password }}
       {%- elif session.password %}

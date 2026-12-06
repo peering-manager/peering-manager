@@ -157,9 +157,9 @@ router bgp {{ local_as.asn }}
 {%- for ixp in internet_exchange_points %}
   {%- for session in ixp |  sessions %}
     {%- if session.enabled %}
-    ! AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | safe_string }}
+    ! AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | as_ascii | config_string }}
     neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
-    neighbor {{ session | ip }} description {{ session.autonomous_system.name | safe_string }}
+    neighbor {{ session | ip }} description {{ session.autonomous_system.name | as_ascii | config_string }}
         {%- if session.encrypted_password %}
     neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password }}
         {%- elif session.password %}
@@ -193,9 +193,9 @@ router bgp {{ local_as.asn }}
 {%- for as in autonomous_systems %}
   {%- for session in as | direct_sessions %}
     {%- if session.enabled %}
-  ! AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | safe_string }}
+  ! AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | as_ascii | config_string }}
   neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
-  neighbor {{ session | ip }} description {{ session.autonomous_system.name | safe_string }}
+  neighbor {{ session | ip }} description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
   neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password }}
       {%- elif session.password %}

@@ -550,8 +550,9 @@ class Jinja2FilterTestCase(TestCase):
         with self.assertRaises(ValueError):
             FILTER_DICT["strip_irr_sources"](12345)
 
-    def test_safe_string(self):
-        self.assertEqual("Tele_a_ciu", FILTER_DICT["safe_string"]("Téle_à_çiu"))
+    def test_as_ascii(self):
+        self.assertEqual("Tele_a_ciu", FILTER_DICT["as_ascii"]("Téle_à_çiu"))
+        self.assertIs(FILTER_DICT["as_ascii"], FILTER_DICT["safe_string"])
 
     def test_quote(self):
         self.assertEqual('"example"', FILTER_DICT["quote"]("example"))

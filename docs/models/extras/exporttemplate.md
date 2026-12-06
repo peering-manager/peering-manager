@@ -55,11 +55,11 @@ if [ $(echo -n ${session_id} | wc -l) ]; then
     echo "${device_information}" | jq '.bgpLocalAddr' | sed -e 's/"//g'
   )
 
-  bgp_description=$(echo -n "IXP Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | safe_string }} - Peering Manager Session ID: {{ session.id }} - LibreNMS Device ID: ${device_id} - Local Device Address: ${local_address}{% if session.service_reference %} - Service Reference: {{ session.service_reference | safe_string }}{% endif %}")
+  bgp_description='IXP Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | as_ascii | config_string }} - Peering Manager Session ID: {{ session.id }}'" - LibreNMS Device ID: ${device_id} - Local Device Address: ${local_address}"{% if session.service_reference %}' - Service Reference: {{ session.service_reference | as_ascii | config_string }}'{% endif %}
 
   curl ${CURL_OPTS} --header "X-Auth-Token: ${LIBRENMS_TOKEN}" \
   --data "{
-    \"bgp_descr\": \"$(echo -n ${bgp_description})\"
+    \"bgp_descr\": \"${bgp_description}\"
   }" \
   "https://${LIBRENMS_FQDN}/api/v0/bgp/${session_id}"
 

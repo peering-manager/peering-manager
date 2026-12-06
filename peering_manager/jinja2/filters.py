@@ -711,9 +711,9 @@ def relationships(value, local_autonomous_system=None):
     raise ValueError("value has no relationships")
 
 
-def safe_string(value):
+def as_ascii(value):
     """
-    Returns a safe string (retaining only ASCII characters).
+    Converts the value to ASCII, accents are removed and other non-ASCII characters are dropped.
     """
     return unicodedata.normalize("NFKD", value).encode("ASCII", "ignore").decode()
 
@@ -870,7 +870,9 @@ def bfds(value):
 
 FILTER_DICT = {
     # Generics
-    "safe_string": safe_string,
+    "as_ascii": as_ascii,
+    # Older name of as_ascii, kept for existing templates
+    "safe_string": as_ascii,
     "quote": quote,
     "config_string": config_string,
     "tags": tags,

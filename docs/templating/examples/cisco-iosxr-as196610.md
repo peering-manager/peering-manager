@@ -365,7 +365,7 @@ end-policy
     {%- if session.enabled %}
 ! Session with AS{{session.autonomous_system.asn}} ID:{{ session.id }} at {{ixp.name}}
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply unwanted-routes
   apply ix-{{ixp.slug}}-in
   apply as-{{session.autonomous_system.asn}}-in
@@ -375,7 +375,7 @@ route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
 end-policy
 !
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-out
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply as-{{session.autonomous_system.asn}}-out
   apply ix-{{ixp.slug}}-out
   {%- for policy in session | iter_export_policies()%}
@@ -401,7 +401,7 @@ router bgp {{ local_as.asn }}
     {%- if session.enabled %}
   neighbor {{ session | ip }}
      remote-as {{ session.autonomous_system.asn }}
-     description {{ session.autonomous_system.name | safe_string }}
+     description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
      password encrypted {{ session.encrypted_password | cisco_password }}
       {%- elif session.password %}
@@ -441,7 +441,7 @@ start of this file are used
   {%- if session.enabled %}
 ! Session with AS{{session.autonomous_system.asn}} ID:{{ session.id }} direct
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply unwanted-routes
   apply as-{{session.autonomous_system.asn}}-in
   apply {{session.relationship}}-in
@@ -451,7 +451,7 @@ route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
 end-policy
 !
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-out
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply as-{{session.autonomous_system.asn}}-out
   apply {{session.relationship}}-out
   {%- for policy in session | iter_export_policies()%}
@@ -472,7 +472,7 @@ router bgp {{ local_as.asn }}
     {%- if session.enabled %}
   neighbor {{ session | ip }}
      remote-as {{ session.autonomous_system.asn }}
-     description {{ session.autonomous_system.name | safe_string }}
+     description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
      password encrypted {{ session.encrypted_password | cisco_password }}
       {%- elif session.password %}

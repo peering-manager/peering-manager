@@ -151,7 +151,7 @@ end-policy
     {%- if session.enabled %}
 ! Session with AS{{session.autonomous_system.asn}} ID:{{ session.id }} at {{ixp.name}}
 route-policy {{p}}session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply {{p}}ix-{{ixp.slug}}-in
   apply {{p}}as-{{session.autonomous_system.asn}}-in
   {%- for policy in session | iter_import_policies()%}
@@ -160,7 +160,7 @@ route-policy {{p}}session-as{{session.autonomous_system.asn}}-id{{session.id}}-i
 end-policy
 !
 route-policy {{p}}session-as{{session.autonomous_system.asn}}-id{{session.id}}-out
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply {{p}}ix-{{ixp.slug}}-out
   apply {{p}}as-{{session.autonomous_system.asn}}-out
   {%- for policy in session | iter_export_policies()%}
@@ -183,7 +183,7 @@ router bgp {{ local_as.asn }}
     {%- if session.enabled %}
   neighbor {{ session | ip }}
      remote-as {{ session.autonomous_system.asn }}
-     description {{ session.autonomous_system.name | safe_string }}
+     description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
      password encrypted {{ session.encrypted_password | cisco_password }}
       {%- elif session.password %}

@@ -84,7 +84,7 @@ set policy route-map PEERS-{{ city | upper }}-v4 rule {{ rule_start + loop.index
 {%- if session | ip_version == 4 -%}
 set policy route-map eBGP-import-v4 rule {{ rule_start.c + v4_count.c }} action permit
 set policy route-map eBGP-import-v4 rule {{ rule_start.c + v4_count.c }} description '{{ session.autonomous_system.name |
-safe_string }} | {{ city | capitalize }}'
+as_ascii | config_string }} | {{ city | capitalize }}'
 set policy route-map eBGP-import-v4 rule {{ rule_start.c + v4_count.c }} match peer {{ session | ip }}
 set policy route-map eBGP-import-v4 rule {{ rule_start.c + v4_count.c }} call PEERS-{{ city | upper }}-v4
 {% set v4_count.c = v4_count.c + 1 %}
@@ -103,7 +103,7 @@ set policy route-map eBGP-import-v4 rule 999 set local-preference 100
 set policy route-map eBGP-import-v6 rule {{ rule_start.c + v6_count.c }} action permit
 set policy route-map eBGP-import-v6 rule {{ rule_start.c + v6_count.c }} description '{{ session.autonomous_system.name
 |
-safe_string }} | {{ city | capitalize }}'
+as_ascii | config_string }} | {{ city | capitalize }}'
 set policy route-map eBGP-import-v6 rule {{ rule_start.c + v6_count.c }} match peer {{ session | ip }}
 set policy route-map eBGP-import-v6 rule {{ rule_start.c + v6_count.c }} call PEERS-{{ city | upper }}-v6
 {% set v6_count.c = v6_count.c + 1 %}
@@ -131,7 +131,7 @@ set protocols bgp peer-group ixp-{{ internet_exchange.slug }}-v{{ family }} addr
 {%- if session.enabled or session.provisioning and not session.is_route_server %}
 set protocols bgp neighbor {{ session | ip }} peer-group ixp-{{ internet_exchange.slug }}-v{{ session | ip_version}}
 set protocols bgp neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
-set protocols bgp neighbor {{ session | ip }} description "AS{{ session.autonomous_system.asn }}:{{ session.autonomous_system.name | safe_string }}"
+set protocols bgp neighbor {{ session | ip }} description "AS{{ session.autonomous_system.asn }}:{{ session.autonomous_system.name | as_ascii | config_string }}"
 {%- if session | max_prefix %}
 set protocols bgp neighbor {{ session | ip }} address-family ipv{{ session | ip_version }}-unicast maximum-prefix {{session | max_prefix }}
 {%- endif %}
@@ -155,7 +155,7 @@ set protocols bgp peer-group {{ group.name }}-v{{ family }} address-family ipv{{
 
 {%- for session in router | direct_sessions(family=family, group=group) -%}
 set protocols bgp neighbor {{ session | ip }} peer-group {{ group.name }}-v{{ family }}
-set protocols bgp neighbor {{ session | ip }} description "Transit: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name }}"
+set protocols bgp neighbor {{ session | ip }} description "Transit: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | config_string }}"
 {%- endfor %}
     {%- endfor %}
 {%- endfor %}
