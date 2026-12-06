@@ -468,7 +468,7 @@ class Jinja2FilterTestCase(TestCase):
         self.assertIsNone(FILTER_DICT["contact"](self.session6, "test"))
         self.assertRaises(AttributeError, FILTER_DICT["contact"], self.router, "test")
 
-    def connections(self):
+    def test_connections(self):
         self.assertEqual(1, FILTER_DICT["connections"](self.ixp).count())
         self.assertEqual(1, FILTER_DICT["connections"](self.router).count())
         self.assertRaises(AttributeError, FILTER_DICT["connections"], self.a_s)
