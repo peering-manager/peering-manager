@@ -5,9 +5,12 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from bgp.models import Relationship
+from devices.enums import DeviceStatus
+from devices.models import Platform, Router
+from net.models import Connection
 
 from ..management.commands import fix_direct_sessions_net
-from ..models import AutonomousSystem, DirectPeeringSession
+from ..models import AutonomousSystem, DirectPeeringSession, InternetExchange
 
 
 def run(name, *args, **options):
@@ -105,3 +108,55 @@ class FixDirectSessionsNetTest(TestCase):
         self.assertEqual("192.0.2.1/30", self.addresses(first)[0])
         self.assertEqual("192.0.2.129/29", self.addresses(second)[0])
         self.assertEqual(1, out.count("Error saving session"))
+
+
+class ImportAllIxSessionsTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.local_as = AutonomousSystem.objects.create(asn=64500, name="Local", affiliated=True)
+        platform = Platform.objects.get(name="Juniper Junos")
+
+        def router(name, **kwargs):
+            return Router.objects.create(
+                local_autonomous_system=cls.local_as, name=name, hostname=f"{name}.example.com", **kwargs
+            )
+
+        def ixp(name):
+            return InternetExchange.objects.create(local_autonomous_system=cls.local_as, name=name, slug=name)
+
+        cls.good_router = router("good", platform=platform)
+        cls.ixp_ok, cls.ixp_empty, cls.ixp_unusable = ixp("ok"), ixp("empty"), ixp("unusable")
+        cls.conn_ok = Connection.objects.create(internet_exchange_point=cls.ixp_ok, router=cls.good_router)
+        cls.conn_other = Connection.objects.create(internet_exchange_point=cls.ixp_ok, router=cls.good_router)
+        for kwargs in (
+            {"router": None},
+            {"router": router("disabled", platform=platform, status=DeviceStatus.DISABLED)},
+            {"router": router("noplatform", platform=None)},
+        ):
+            Connection.objects.create(internet_exchange_point=cls.ixp_unusable, **kwargs)
+
+    def test_imports_only_connections_with_usable_routers(self):
+        with patch("peering.models.InternetExchange.import_sessions", return_value=(3, 2)) as imp:
+            out, _ = run("import_all_ix_sessions")
+
+        self.assertEqual({self.conn_ok, self.conn_other}, {c.args[0] for c in imp.call_args_list})
+        self.assertEqual(2, imp.call_count)
+        self.assertEqual(
+            "[*] Importing existing sessions from IXPs\n" + "[*] Imported 3 sessions for 2 autonomous systems\n" * 2,
+            out,
+        )
+
+    def test_nothing_to_do_without_ixps(self):
+        InternetExchange.objects.all().delete()
+        with patch("peering.models.InternetExchange.import_sessions") as imp:
+            out, _ = run("import_all_ix_sessions")
+        imp.assert_not_called()
+        self.assertEqual("[*] Importing existing sessions from IXPs\n", out)
+
+    def test_verbosity_2_explains_skipped_objects(self):
+        with patch("peering.models.InternetExchange.import_sessions", return_value=(0, 0)):
+            out, _ = run("import_all_ix_sessions", verbosity=2)
+
+        self.assertIn("[*] Attempting to import sessions for ok", out)
+        self.assertIn("  - No connections on empty", out)
+        self.assertEqual(3, out.count("no router associated or router is not usable"))
