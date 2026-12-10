@@ -62,3 +62,9 @@ class PeeringDBSyncCommandTest(MockedQueueTestCase):
         api.update_local_database.assert_not_called()
         sync_as.assert_not_called()
         self.assertIn(f"task #{job.id}", output)
+
+    def test_verbosity_zero_prints_nothing(self):
+        api, sync_as, output = self.run_command(verbosity=0)
+        api.update_local_database.assert_called_once_with()
+        sync_as.assert_called_once_with(self.public)
+        self.assertEqual("", output)
