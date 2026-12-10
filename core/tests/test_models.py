@@ -32,3 +32,12 @@ class DataSourceCleanTest(TestCase):
         for label, (type_, source_url) in cases.items():
             with self.subTest(label):
                 DataSource(name="Test", type=type_, source_url=source_url).clean()
+
+    def test_clean_empty_type(self):
+        # A blank type is reported by field validation, `clean()` must not crash on it
+        DataSource(name="Test", type="", source_url="https://example.com/repo").clean()
+
+    def test_full_clean_empty_type(self):
+        with self.assertRaisesMessage(ValidationError, "This field cannot be blank.") as cm:
+            DataSource(name="Test", type="", source_url="https://example.com/repo").full_clean()
+        self.assertEqual(["type"], list(cm.exception.message_dict))

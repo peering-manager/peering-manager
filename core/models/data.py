@@ -115,7 +115,7 @@ class DataSource(PrimaryModel, JobsMixin):
             raise ValidationError({"type": f"Unknown backend type: {self.type}"})
 
         # Ensure URL scheme matches the selected backend type
-        if self.backend_class.is_local and self.url_scheme not in ("file", ""):
+        if self.backend_class and self.backend_class.is_local and self.url_scheme not in ("file", ""):
             raise ValidationError(
                 {"source_url": "URLs for local sources must start with file:// (or should not have one)"}
             )
