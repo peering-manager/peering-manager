@@ -4,9 +4,9 @@ from unittest.mock import patch
 from django.core.management import call_command
 from django.test import TestCase
 
-from core.models import Job
+from core.models import DataSource, Job
 
-from ..jobs import poll_bgp_sessions, set_napalm_configuration
+from ..jobs import poll_bgp_sessions, push_configuration_to_data_source, set_napalm_configuration
 from ..models import Configuration, Platform, Router
 
 
@@ -193,3 +193,52 @@ class PollBGPSessionsTest(CommandTestCase):
         self.assertEqual((out, poll.call_count), ("", 2))
         out, poll = self.run_cmd("--limit", "none")
         self.assertEqual((out, poll.call_count), ("[*] Polling BGP sessions state\n", 0))
+
+
+class PushToDataSourcesTest(CommandTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        source = DataSource.objects.create(name="DS", type="local", source_url="file:///var/tmp/ds/")
+        router("a", configuration_template=cls.template, data_source=source)
+        router("b", configuration_template=cls.template, data_source=source)
+        router("no-source", configuration_template=cls.template)
+        router("no-template", data_source=source)
+
+    def run_cmd(self, *args, **kwargs):
+        with patch.object(Router, "push", autospec=True) as push:
+            out, _ = run("push_to_data_sources", *args, **kwargs)
+        return out, push
+
+    def test_selection_and_push_arguments(self):
+        out, push = self.run_cmd()
+        self.assertEqual(
+            [(c.args[0].hostname, c.args[1:], c.kwargs) for c in push.call_args_list],
+            [("a", (), {"save": True}), ("b", (), {"save": True})],
+        )
+        self.assertEqual(out, "[*] Pushing configurations\n  - a ... success\n  - b ... success\n")
+
+    def test_limit(self):
+        out, push = self.run_cmd("--limit", "b,no-source")
+        self.assertEqual([c.args[0].hostname for c in push.call_args_list], ["b"])
+        self.assertEqual(out, "[*] Pushing configurations\n  - b ... success\n")
+
+    def test_exception_is_swallowed_and_run_continues(self):
+        with patch.object(Router, "push", autospec=True, side_effect=[RuntimeError("x"), None]) as push:
+            out, _ = run("push_to_data_sources")
+        self.assertEqual([c.args[0].hostname for c in push.call_args_list], ["a", "b"])
+        self.assertEqual(out, "[*] Pushing configurations\n  - a ... failed\n  - b ... success\n")
+
+    def test_tasks(self):
+        with self.captureOnCommitCallbacks() as callbacks:
+            out, push = self.run_cmd("--tasks")
+        self.assert_enqueued(
+            "commands.push_to_data_sources", push_configuration_to_data_source, [("a", ()), ("b", ())], callbacks, out
+        )
+        push.assert_not_called()
+
+    def test_quiet_and_no_router(self):
+        out, push = self.run_cmd(verbosity=0)
+        self.assertEqual((out, push.call_count), ("", 2))
+        out, push = self.run_cmd("--limit", "none")
+        self.assertEqual((out, push.call_count), ("[*] Pushing configurations\n", 0))
