@@ -93,6 +93,18 @@ class FixDirectSessionsNetTest(TestCase):
         self.assertEqual(("192.0.2.129/29", "192.0.2.133/29"), self.addresses(other))
         self.assertEqual(1, out.count("  - Error finding out network"))
 
+    def test_mixed_address_families_do_not_stop_other_sessions(self):
+        # Sessions are ordered by remote address, so `other` is processed after `mixed`
+        mixed = self.session("2001:db8::5/126", "192.0.2.1/30")
+        other = self.session("2001:db8::1:5/126", "2001:db8::1:1/126")
+
+        out, _ = run("fix_direct_sessions_net")
+
+        self.assertEqual(("192.0.2.1/30", "2001:db8::5/126"), self.addresses(mixed))
+        self.assertEqual(("2001:db8::1:1/125", "2001:db8::1:5/125"), self.addresses(other))
+        self.assertEqual(1, out.count("  - Error finding out network"))
+        self.assertLess(out.index("Error finding out network"), out.index("Session saved"))
+
     def test_save_error_does_not_stop_other_sessions(self):
         first = self.session("192.0.2.5/30", "192.0.2.1/30")
         second = self.session("192.0.2.133/30", "192.0.2.129/30")

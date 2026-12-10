@@ -54,7 +54,7 @@ class Command(BaseCommand):
             try:
                 network = get_subnet(s.local_ip_address, s.ip_address)
                 self.stdout.write(f"  - Found network {network}")
-            except OutOfAddressSpaceError:
+            except (OutOfAddressSpaceError, ValueError):
                 self.stdout.write(self.style.ERROR("  - Error finding out network"))
                 continue
 
