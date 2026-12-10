@@ -105,6 +105,17 @@ class FixDirectSessionsNetTest(TestCase):
         self.assertEqual(1, out.count("  - Error finding out network"))
         self.assertLess(out.index("Error finding out network"), out.index("Session saved"))
 
+    def test_multihop_sessions_are_left_alone(self):
+        # Loopback peering: multihop sessions may span networks
+        multihop = self.session("198.51.100.1/32", "192.0.2.1/32", multihop_ttl=2)
+        single_hop = self.session("192.0.2.133/30", "192.0.2.129/30")
+
+        out, _ = run("fix_direct_sessions_net")
+
+        self.assertEqual(("192.0.2.1/32", "198.51.100.1/32"), self.addresses(multihop))
+        self.assertEqual(("192.0.2.129/29", "192.0.2.133/29"), self.addresses(single_hop))
+        self.assertEqual(1, out.count("  - Multihop session does not need to be fixed"))
+
     def test_save_error_does_not_stop_other_sessions(self):
         first = self.session("192.0.2.5/30", "192.0.2.1/30")
         second = self.session("192.0.2.133/30", "192.0.2.129/30")

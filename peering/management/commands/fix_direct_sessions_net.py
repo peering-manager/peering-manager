@@ -51,6 +51,11 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS("  - Session does not need to be fixed"))
                 continue
 
+            # Multihop sessions, such as loopback peering, may span networks
+            if s.multihop_ttl > 1:
+                self.stdout.write(self.style.SUCCESS("  - Multihop session does not need to be fixed"))
+                continue
+
             try:
                 network = get_subnet(s.local_ip_address, s.ip_address)
                 self.stdout.write(f"  - Found network {network}")
