@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from core.models import Job
 
-from ..jobs import set_napalm_configuration
+from ..jobs import poll_bgp_sessions, set_napalm_configuration
 from ..models import Configuration, Platform, Router
 
 
@@ -157,3 +157,39 @@ class ConfigureRoutersTest(CommandTestCase):
     def test_no_router(self):
         out, _, setter = self.run_cmd("--limit", "none")
         self.assertEqual((out, setter.call_count), ("[*] Deploying configurations\n", 0))
+
+
+class PollBGPSessionsTest(CommandTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        router("a", poll_bgp_sessions_state=True)
+        router("b", poll_bgp_sessions_state=True, platform=cls.platform)
+        router("off", platform=cls.platform)
+
+    def run_cmd(self, *args, result=(True, 3), **kwargs):
+        with patch.object(Router, "poll_bgp_sessions", autospec=True, return_value=result) as poll:
+            out, _ = run("poll_bgp_sessions", *args, **kwargs)
+        return out, poll
+
+    def test_selects_routers_with_polling_enabled(self):
+        out, poll = self.run_cmd()
+        self.assertEqual([c.args[0].hostname for c in poll.call_args_list], ["a", "b"])
+        self.assertEqual(out, "[*] Polling BGP sessions state\n  - a ... success\n  - b ... success\n")
+
+    def test_limit(self):
+        out, poll = self.run_cmd("-l", "b,off")
+        self.assertEqual([c.args[0].hostname for c in poll.call_args_list], ["b"])
+        self.assertEqual(out, "[*] Polling BGP sessions state\n  - b ... success\n")
+
+    def test_tasks(self):
+        with self.captureOnCommitCallbacks() as callbacks:
+            out, poll = self.run_cmd("--tasks")
+        self.assert_enqueued("commands.poll_bgp_sessions", poll_bgp_sessions, [("a", ()), ("b", ())], callbacks, out)
+        poll.assert_not_called()
+
+    def test_quiet_and_no_router(self):
+        out, poll = self.run_cmd(verbosity=0)
+        self.assertEqual((out, poll.call_count), ("", 2))
+        out, poll = self.run_cmd("--limit", "none")
+        self.assertEqual((out, poll.call_count), ("[*] Polling BGP sessions state\n", 0))
