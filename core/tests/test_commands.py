@@ -1,6 +1,6 @@
 from datetime import timedelta
 from io import StringIO
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
@@ -142,3 +142,29 @@ class DataSourceCommandTest(TestCase):
             call_command("datasource", "a", stdout=StringIO(), no_color=True)
         self.a.refresh_from_db()
         self.assertEqual(self.a.status, DataSourceStatus.FAILED)
+
+
+class RqWorkerCommandTest(TestCase):
+    def run_command(self, *args):
+        with (
+            patch("core.management.commands.rqworker.reconcile_schedules") as reconcile,
+            patch("django_rq.management.commands.rqworker.Command.handle") as parent,
+        ):
+            calls = Mock()
+            calls.attach_mock(reconcile, "reconcile")
+            calls.attach_mock(parent, "handle")
+            call_command("rqworker", *args, no_color=True)
+        return calls, parent
+
+    def test_defaults_to_all_queues_with_scheduler(self):
+        calls, parent = self.run_command()
+        # Schedules are reconciled once, before the worker starts
+        self.assertEqual([name for name, *_ in calls.mock_calls], ["reconcile", "handle"])
+        self.assertEqual(calls.mock_calls[0], call.reconcile())
+        self.assertEqual(parent.call_args.args, ("high", "default", "low"))
+        self.assertTrue(parent.call_args.kwargs["with_scheduler"])
+
+    def test_explicit_queue_is_kept(self):
+        _, parent = self.run_command("low")
+        self.assertEqual(parent.call_args.args, ("low",))
+        self.assertTrue(parent.call_args.kwargs["with_scheduler"])
