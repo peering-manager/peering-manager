@@ -1,3 +1,4 @@
+from contextlib import redirect_stdout
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import MagicMock, Mock, call, patch
@@ -96,6 +97,20 @@ class HousekeepingCommandTest(TestCase):
         get.assert_called_once()
         self.assertIsNone(cache.get("latest_release"))
         self.assertIn("Finished.", output)
+
+    def run_logged(self, **options):
+        logged = StringIO()
+        with redirect_stdout(logged), patch("core.system_jobs.requests.get"):
+            call_command("housekeeping", stdout=StringIO(), no_color=True, **options)
+        return logged.getvalue()
+
+    @override_settings(CHANGELOG_RETENTION=0, JOB_RETENTION=0, RELEASE_CHECK_URL="")
+    def test_job_progress_is_printed(self):
+        self.assertIn("[INFO] CHANGELOG_RETENTION is 0; skipping changelog pruning\n", self.run_logged())
+
+    @override_settings(CHANGELOG_RETENTION=0, JOB_RETENTION=0, RELEASE_CHECK_URL="")
+    def test_verbosity_zero_hides_info_progress(self):
+        self.assertNotIn("[INFO]", self.run_logged(verbosity=0))
 
 
 class DataSourceCommandTest(TestCase):

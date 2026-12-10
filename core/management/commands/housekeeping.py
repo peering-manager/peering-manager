@@ -23,9 +23,9 @@ class Command(BaseCommand):
         log_level = VERBOSITY_TO_LOG_LEVEL.get(options["verbosity"], logging.INFO)
         handler = logging.StreamHandler(stream=sys.stdout)
         handler.setFormatter(logging.Formatter("[%(levelname)s] %(message)s"))
-        runner_logger = logging.getLogger("peering.manager.jobs.housekeeping")
+        runner_logger = logging.getLogger(f"peering.manager.jobs.{HousekeepingJob.__name__}")
         runner_logger.addHandler(handler)
-        runner_logger.setLevel(log_level)
+        handler.setLevel(log_level)
         runner_logger.propagate = False
 
         try:
