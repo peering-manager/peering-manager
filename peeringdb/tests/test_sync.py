@@ -261,3 +261,72 @@ class HiddenPeerLinkTestCase(TestCase):
         self.assertFalse(result)
         self.assertIsNone(hidden_peer.peeringdb_network)
         self.assertEqual(hidden_peer.peeringdb_ixlan, self.ixlan)
+
+
+class MetaFieldSyncTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.org = Organization.objects.create(name="Foo")
+        cls.ix = InternetExchange.objects.create(name="Baz", org=cls.org)
+        cls.ixlan = IXLan.objects.create(ix=cls.ix)
+        cls.network = Network.objects.create(id=2, asn=64501, name="Qux", org=cls.org)
+
+    @staticmethod
+    def sync(namespace, model, *objects):
+        payload = {"data": list(objects), "meta": {}}
+        with patch("peeringdb.sync.requests.get", return_value=MockedResponse(content=payload)):
+            return PeeringDB().synchronise_objects(namespace, model)
+
+    def network_data(self, **kwargs):
+        return {"id": 1, "org_id": self.org.pk, "asn": 64500, "name": "Bar", "status": "ok", **kwargs}
+
+    def netixlan_data(self, **kwargs):
+        return {
+            "id": 1,
+            "net_id": self.network.pk,
+            "ixlan_id": self.ixlan.pk,
+            "asn": 64501,
+            "ipaddr6": "2001:db8::1",
+            "speed": 1000,
+            "status": "ok",
+            **kwargs,
+        }
+
+    def test_network_meta_is_stored(self):
+        meta = {"email_status": "valid", "tags": ["a", "b"]}
+        self.assertEqual((1, 0, 0), self.sync("net", Network, self.network_data(meta=meta)))
+        self.assertDictEqual(meta, Network.objects.get(pk=1).meta)
+
+    def test_network_meta_is_updated(self):
+        self.sync("net", Network, self.network_data(meta={"a": 1}))
+        self.assertEqual((0, 1, 0), self.sync("net", Network, self.network_data(meta={"a": 2})))
+        self.assertDictEqual({"a": 2}, Network.objects.get(pk=1).meta)
+
+    def test_network_meta_omitted(self):
+        # A new object gets the default, an existing one keeps its value
+        self.sync("net", Network, self.network_data())
+        self.assertDictEqual({}, Network.objects.get(pk=1).meta)
+
+        Network.objects.filter(pk=1).update(meta={"a": 1})
+        self.sync("net", Network, self.network_data(name="Renamed"))
+        self.assertDictEqual({"a": 1}, Network.objects.get(pk=1).meta)
+
+    def test_netixlan_meta_is_stored(self):
+        meta = {"flags": ["x"]}
+        self.assertEqual((1, 0, 0), self.sync("netixlan", NetworkIXLan, self.netixlan_data(meta=meta)))
+        self.assertDictEqual(meta, NetworkIXLan.objects.get(pk=1).meta)
+
+    def test_netixlan_meta_is_updated(self):
+        self.sync("netixlan", NetworkIXLan, self.netixlan_data(meta={"a": 1}))
+        self.assertEqual((0, 1, 0), self.sync("netixlan", NetworkIXLan, self.netixlan_data(meta={"a": 2})))
+        self.assertDictEqual({"a": 2}, NetworkIXLan.objects.get(pk=1).meta)
+
+    def test_netixlan_meta_omitted(self):
+        self.sync("netixlan", NetworkIXLan, self.netixlan_data())
+        self.assertDictEqual({}, NetworkIXLan.objects.get(pk=1).meta)
+
+        NetworkIXLan.objects.filter(pk=1).update(meta={"a": 1})
+        self.sync("netixlan", NetworkIXLan, self.netixlan_data(speed=2000))
+        netixlan = NetworkIXLan.objects.get(pk=1)
+        self.assertEqual(2000, netixlan.speed)
+        self.assertDictEqual({"a": 1}, netixlan.meta)

@@ -47,6 +47,35 @@ class SynchronisationTest(APITestCase):
         self.assertEqual(response.data["count"], 9)
 
 
+class MetaFieldTest(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        org = Organization.objects.create(name="Foo")
+        ixlan = IXLan.objects.create(ix=InternetExchange.objects.create(name="Baz", org=org))
+        cls.network = Network.objects.create(asn=64500, name="Bar", org=org, meta={"tags": ["a"]})
+        cls.other_network = Network.objects.create(asn=64501, name="Qux", org=org)
+        cls.netixlan = NetworkIXLan.objects.create(
+            net=cls.network, ixlan=ixlan, asn=64500, ipaddr6="2001:db8::1/64", speed=1000, meta={"flags": ["x"]}
+        )
+        cls.other_netixlan = NetworkIXLan.objects.create(
+            net=cls.other_network, ixlan=ixlan, asn=64501, ipaddr6="2001:db8::2/64", speed=1000
+        )
+
+    def test_network_meta(self):
+        for network, expected in [(self.network, {"tags": ["a"]}), (self.other_network, {})]:
+            url = reverse("peeringdb-api:network-detail", kwargs={"pk": network.pk})
+            response = self.client.get(url, **self.header)
+            self.assertHttpStatus(response, status.HTTP_200_OK)
+            self.assertDictEqual(expected, response.data["meta"])
+
+    def test_netixlan_meta(self):
+        for netixlan, expected in [(self.netixlan, {"flags": ["x"]}), (self.other_netixlan, {})]:
+            url = reverse("peeringdb-api:networkixlan-detail", kwargs={"pk": netixlan.pk})
+            response = self.client.get(url, **self.header)
+            self.assertHttpStatus(response, status.HTTP_200_OK)
+            self.assertDictEqual(expected, response.data["meta"])
+
+
 class HiddenPeerTest(APIViewTestCases.View):
     model = HiddenPeer
     brief_fields = [
