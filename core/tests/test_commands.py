@@ -5,11 +5,12 @@ from unittest.mock import MagicMock, patch
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
-from core.enums import JobStatus
+from core.enums import DataSourceStatus, JobStatus
 from core.models import DataSource, Job, ObjectChange
 
 URL = "https://example.invalid/releases"
@@ -95,3 +96,49 @@ class HousekeepingCommandTest(TestCase):
         get.assert_called_once()
         self.assertIsNone(cache.get("latest_release"))
         self.assertIn("Finished.", output)
+
+
+class DataSourceCommandTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = DataSource.objects.create(name="a", type="local", source_url="/nonexistent")
+        cls.b = DataSource.objects.create(name="b", type="local", source_url="/nonexistent")
+
+    def run_command(self, *args):
+        out = StringIO()
+        with patch.object(DataSource, "synchronise", autospec=True) as sync:
+            call_command("datasource", *args, stdout=out, no_color=True)
+        return sync, out.getvalue()
+
+    def test_synchronise_by_name(self):
+        sync, output = self.run_command("b")
+        sync.assert_called_once()
+        self.assertEqual(sync.call_args.args[0], self.b)
+        # The mocked synchronisation leaves the status as "New"
+        self.assertEqual(output, "[1] Synchronising b... New\n")
+
+    def test_synchronise_all(self):
+        sync, output = self.run_command("--all")
+        self.assertEqual([c.args[0] for c in sync.call_args_list], [self.a, self.b])
+        self.assertIn("[1] Synchronising a... New\n", output)
+        self.assertIn("[2] Synchronising b... New\n", output)
+
+    def test_several_names_print_finished(self):
+        sync, output = self.run_command("a", "b")
+        self.assertEqual(sync.call_count, 2)
+        self.assertEqual(output, "[1] Synchronising a... New\n[2] Synchronising b... New\nFinished.\n")
+
+    def test_unknown_name_is_an_error(self):
+        with patch.object(DataSource, "synchronise") as sync, self.assertRaisesRegex(CommandError, "Invalid.*nope"):
+            call_command("datasource", "a", "nope", no_color=True)
+        sync.assert_not_called()
+
+    def test_no_argument_is_an_error(self):
+        with self.assertRaisesRegex(CommandError, "Must specify"):
+            call_command("datasource", no_color=True)
+
+    def test_failed_synchronisation_marks_source_failed(self):
+        with patch.object(DataSource, "synchronise", side_effect=RuntimeError("boom")), self.assertRaises(RuntimeError):
+            call_command("datasource", "a", stdout=StringIO(), no_color=True)
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.status, DataSourceStatus.FAILED)
