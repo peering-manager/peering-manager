@@ -184,6 +184,11 @@ class PollBGPSessionsTest(CommandTestCase):
         self.assertEqual([c.args[0].hostname for c in poll.call_args_list], ["b"])
         self.assertEqual(out, "[*] Polling BGP sessions state\n  - b ... success\n")
 
+    def test_failed_poll_is_reported(self):
+        out, poll = self.run_cmd("-l", "b", result=(False, 0))
+        self.assertEqual(poll.call_count, 1)
+        self.assertEqual(out, "[*] Polling BGP sessions state\n  - b ... failed\n")
+
     def test_tasks(self):
         with self.captureOnCommitCallbacks() as callbacks:
             out, poll = self.run_cmd("--tasks")
