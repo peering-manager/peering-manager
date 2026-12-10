@@ -1,14 +1,15 @@
 from io import StringIO
 from unittest.mock import patch
 
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import TestCase
 
 from bgp.models import Relationship
 from devices.enums import DeviceStatus
 from devices.models import Platform, Router
-from net.models import Connection
+from net.models import Connection, PrefixListEntry
 
+from ..functions import UnresolvableIRRObjectError
 from ..management.commands import fix_direct_sessions_net
 from ..models import AutonomousSystem, DirectPeeringSession, InternetExchange
 
@@ -160,3 +161,160 @@ class ImportAllIxSessionsTest(TestCase):
         self.assertIn("[*] Attempting to import sessions for ok", out)
         self.assertIn("  - No connections on empty", out)
         self.assertEqual(3, out.count("no router associated or router is not usable"))
+
+
+def prefixes(v6=(), v4=()):
+    return {
+        "ipv6": [{"prefix": p, "exact": True} for p in v6],
+        "ipv4": [{"prefix": p, "exact": True} for p in v4],
+    }
+
+
+class IrrCommandTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.a1 = AutonomousSystem.objects.create(asn=65001, name="One", irr_as_set="AS-ONE")
+        cls.a2 = AutonomousSystem.objects.create(asn=65002, name="Two", irr_as_set="AS-TWO")
+        cls.a3 = AutonomousSystem.objects.create(asn=65003, name="Three", irr_as_set="AS-THREE")
+
+    def setUp(self):
+        self.data = {
+            65001: prefixes(["2001:db8:1::/48"], ["192.0.2.0/24", "198.51.100.0/24"]),
+            65002: prefixes(["2001:db8:2::/48"], ["203.0.113.0/24"]),
+            65003: prefixes(["2001:db8:3::/48"]),
+        }
+        patcher = patch("peering.services.irr.BgpqPrefixSource.retrieve", side_effect=lambda a_s: self.data[a_s.asn])
+        self.retrieve = patcher.start()
+        self.addCleanup(patcher.stop)
+        # The real lookup always includes the AS's own number
+        patcher = patch(
+            "peering.models.AutonomousSystem.retrieve_irr_as_set_as_list",
+            autospec=True,
+            side_effect=lambda a_s: [a_s.asn, 65099],
+        )
+        self.as_list = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fresh(self, a_s):
+        return AutonomousSystem.objects.get(pk=a_s.pk)
+
+    def stored(self, a_s):
+        a_s = self.fresh(a_s)
+        return a_s.prefixes, a_s.prefixes_updated, a_s.as_list
+
+    def fail_retrieval(self, asn, exception):
+        def retrieve(a_s):
+            if a_s.asn == asn:
+                raise exception
+            return self.data[a_s.asn]
+
+        self.retrieve.side_effect = retrieve
+
+
+class GetIrrDataTest(IrrCommandTestCase):
+    command = "get_irr_data"
+
+    def test_stores_prefixes_and_as_list_for_all_autonomous_systems(self):
+        out, _ = run(self.command)
+
+        for a_s in (self.a1, self.a2, self.a3):
+            stored = self.fresh(a_s)
+            self.assertIsNotNone(stored.prefixes_updated)
+            self.assertEqual(self.data[a_s.asn], stored.prefixes)
+            self.assertEqual([a_s.asn, 65099], stored.as_list)
+        self.assertEqual(3, self.as_list.call_count)
+        for text in ("  - AS65001:", "         1 ipv6", "         2 ipv4", "  2 ASNs in list", "Removed 0 orphaned"):
+            self.assertIn(text, out)
+
+    def test_asn_option_selects_a_comma_separated_list(self):
+        run(self.command, asn="65001,65003")
+
+        self.assertEqual({65001, 65003}, {c.args[0].asn for c in self.retrieve.call_args_list})
+        self.assertIsNone(self.fresh(self.a2).prefixes_updated)
+        self.assertEqual([], self.fresh(self.a2).as_list)
+        self.assertEqual(self.data[65003], self.fresh(self.a3).prefixes)
+
+    def test_invalid_asn_option_is_an_error(self):
+        with self.assertRaisesMessage(CommandError, "65001,x is not a valid list of AS numbers"):
+            run(self.command, asn="65001,x")
+        self.retrieve.assert_not_called()
+
+    def test_limit_ignores_families_over_the_limit(self):
+        out, _ = run(self.command, limit=1)
+
+        # The limit is inclusive: the one IPv4 prefix of AS65002 is kept, the two of AS65001 are dropped
+        self.assertEqual(prefixes(["2001:db8:1::/48"]), self.fresh(self.a1).prefixes)
+        self.assertEqual(self.data[65002], self.fresh(self.a2).prefixes)
+        self.assertIn("         2 ipv4 (ignored)", out)
+
+    def test_unresolvable_prefix_lookup_skips_only_that_autonomous_system(self):
+        run(self.command)
+        before = self.stored(self.a1)
+        self.data[65002] = prefixes(["2001:db8:2::/48"])
+        self.fail_retrieval(65001, UnresolvableIRRObjectError("AS-ONE"))
+
+        out, _ = run(self.command)
+
+        self.assertIn("skipped (IRR lookup failed)", out)
+        self.assertEqual(before, self.stored(self.a1))
+        self.assertEqual(self.data[65002], self.fresh(self.a2).prefixes)
+
+    def test_unresolvable_as_list_lookup_keeps_stored_data_for_that_autonomous_system(self):
+        run(self.command)
+        before = self.stored(self.a1)
+        self.data[65001] = prefixes(["2001:db8:1::/48"])
+        self.retrieve.reset_mock()
+
+        def as_list(a_s):
+            if a_s.asn == 65001:
+                raise UnresolvableIRRObjectError("AS-ONE")
+            return [a_s.asn, 65099]
+
+        self.as_list.side_effect = as_list
+
+        out, _ = run(self.command)
+
+        # The new prefixes were retrieved but are discarded along with the AS list
+        self.assertIn(65001, {c.args[0].asn for c in self.retrieve.call_args_list})
+        self.assertIn("skipped (IRR lookup failed)", out)
+        self.assertEqual(before, self.stored(self.a1))
+        self.assertEqual([65002, 65099], self.fresh(self.a2).as_list)
+
+    # Only the lookups are checked, not what is stored for the AS afterwards
+
+    def test_disabled_prefix_retrieval_skips_only_the_prefix_lookup(self):
+        AutonomousSystem.objects.filter(pk=self.a1.pk).update(retrieve_prefixes=False)
+
+        out, _ = run(self.command)
+
+        self.assertIn("    skipped (prefixes retrieval disabled)", out)
+        self.assertNotIn(65001, {c.args[0].asn for c in self.retrieve.call_args_list})
+        self.assertIn(65001, {c.args[0].asn for c in self.as_list.call_args_list})
+
+    def test_disabled_as_list_retrieval_skips_only_the_as_list_lookup(self):
+        AutonomousSystem.objects.filter(pk=self.a1.pk).update(retrieve_as_list=False)
+
+        out, _ = run(self.command)
+
+        self.assertIn("    skipped (AS list retrieval disabled)", out)
+        self.assertNotIn(65001, {c.args[0].asn for c in self.as_list.call_args_list})
+        self.assertIn(65001, {c.args[0].asn for c in self.retrieve.call_args_list})
+
+    def test_removes_orphaned_prefixes_and_reports_them(self):
+        run(self.command)
+        self.assertTrue(PrefixListEntry.objects.filter(prefix="203.0.113.0/24").exists())
+        self.data[65002] = prefixes(["2001:db8:2::/48"])  # the IPv4 prefix is no longer linked to any AS
+
+        out, _ = run(self.command)
+
+        self.assertIn("[*] Removed 1 orphaned prefixes", out)
+        self.assertFalse(PrefixListEntry.objects.filter(prefix="203.0.113.0/24").exists())
+
+    def test_verbosity_0_is_silent(self):
+        self.assertEqual(("", ""), run(self.command, verbosity=0))
+        self.assertIsNotNone(self.fresh(self.a1).prefixes_updated)
+
+    def test_no_autonomous_systems(self):
+        AutonomousSystem.objects.all().delete()
+        out, _ = run(self.command)
+        self.assertEqual("[*] Fetching IRR data for autonomous systems\n[*] Removed 0 orphaned prefixes\n", out)
