@@ -318,3 +318,76 @@ class GetIrrDataTest(IrrCommandTestCase):
         AutonomousSystem.objects.all().delete()
         out, _ = run(self.command)
         self.assertEqual("[*] Fetching IRR data for autonomous systems\n[*] Removed 0 orphaned prefixes\n", out)
+
+
+class GrabPrefixesTest(IrrCommandTestCase):
+    command = "grab_prefixes"
+    notice = "This command is deprecated and will be removed in a future release. Use `get_irr_data` instead.\n"
+
+    def test_prints_deprecation_notice_and_stores_prefixes_only(self):
+        out, _ = run(self.command)
+
+        self.assertTrue(out.startswith(self.notice))
+        for a_s in (self.a1, self.a2, self.a3):
+            self.assertEqual(self.data[a_s.asn], self.fresh(a_s).prefixes)
+            self.assertEqual([], self.fresh(a_s).as_list)
+        self.as_list.assert_not_called()
+        self.assertIn("  - AS65001:", out)
+
+    def test_quiet_output_is_only_the_notice(self):
+        self.assertEqual((self.notice, ""), run(self.command, verbosity=0))
+        self.assertIsNotNone(self.fresh(self.a1).prefixes_updated)
+
+    def test_no_autonomous_systems(self):
+        AutonomousSystem.objects.all().delete()
+        self.assertEqual((self.notice + "[*] Fetching prefixes for autonomous systems\n", ""), run(self.command))
+
+    def test_limit_ignores_families_over_the_limit(self):
+        out, _ = run(self.command, limit=1)
+
+        self.assertEqual(prefixes(["2001:db8:1::/48"]), self.fresh(self.a1).prefixes)
+        self.assertEqual(self.data[65002], self.fresh(self.a2).prefixes)
+        self.assertIn("         2 ipv4 (ignored)", out)
+
+    def test_disabled_retrieval_keeps_stored_prefixes(self):
+        run(self.command)
+        before = self.stored(self.a1)
+        AutonomousSystem.objects.filter(pk=self.a1.pk).update(retrieve_prefixes=False)
+        self.retrieve.reset_mock()
+
+        out, _ = run(self.command)
+
+        # The AS is skipped before anything is written
+        self.assertIn("skipped (prefixes retrieval disabled)", out)
+        self.assertNotIn(65001, {c.args[0].asn for c in self.retrieve.call_args_list})
+        self.assertEqual(before, self.stored(self.a1))
+
+    def test_unresolvable_irr_object_skips_only_that_autonomous_system(self):
+        run(self.command)
+        before = self.stored(self.a1)
+        self.data[65002] = prefixes(["2001:db8:2::/48"])
+        self.fail_retrieval(65001, UnresolvableIRRObjectError("AS-ONE"))
+
+        out, _ = run(self.command)
+
+        self.assertIn("skipped (IRR lookup failed)", out)
+        self.assertEqual(before, self.stored(self.a1))
+        self.assertEqual(self.data[65002], self.fresh(self.a2).prefixes)
+        self.assertEqual(self.data[65003], self.fresh(self.a3).prefixes)
+
+    def test_value_error_from_retrieval_is_a_command_error(self):
+        self.fail_retrieval(65002, ValueError("bad as-set"))
+
+        with self.assertRaisesMessage(CommandError, "bad as-set"):
+            run(self.command)
+
+        self.assertIsNone(self.fresh(self.a3).prefixes_updated)
+
+    def test_orphaned_prefixes_are_not_removed(self):
+        run(self.command)
+        self.data[65002] = prefixes(["2001:db8:2::/48"])
+
+        out, _ = run(self.command)
+
+        self.assertNotIn("orphaned", out)
+        self.assertTrue(PrefixListEntry.objects.filter(prefix="203.0.113.0/24").exists())
