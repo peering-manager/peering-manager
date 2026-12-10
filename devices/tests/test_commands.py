@@ -1,4 +1,6 @@
+import tempfile
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -242,3 +244,66 @@ class PushToDataSourcesTest(CommandTestCase):
         self.assertEqual((out, push.call_count), ("", 2))
         out, push = self.run_cmd("--limit", "none")
         self.assertEqual((out, push.call_count), ("[*] Pushing configurations\n", 0))
+
+
+class RenderConfigurationTest(CommandTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        router("a")
+        router("b", status="disabled")
+
+    def render(self, template, *args, **kwargs):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name, "in.j2")
+        path.write_text(template)
+        return run("render_configuration", "--input", str(path), *args, **kwargs)
+
+    def test_renders_every_router_regardless_of_status_or_template(self):
+        out, err = self.render("host {{ router.hostname }}")
+        self.assertEqual(out, "[*] Rendering configurations\nhost a\nhost b\n")
+        self.assertEqual(err, "")
+        self.assertEqual(Router.objects.filter(configuration_template__isnull=False).count(), 0)
+
+    def test_limit_and_verbosity(self):
+        out, _ = self.render("{{ router.hostname }}", "--limit", "b", verbosity=2)
+        self.assertEqual(out, "[*] Loading template\n[*] Rendering configurations\n  - Rendering b configuration\nb\n")
+
+    def test_no_router(self):
+        out, err = self.render("x", "--limit", "none")
+        self.assertEqual((out, err), ("[*] Rendering configurations\n", ""))
+
+    def test_input_defaults_to_stdin(self):
+        # The default is bound to the module's `stdin` when the parser is built
+        target = "devices.management.commands.render_configuration.stdin"
+        with patch(target, StringIO("from stdin {{ router.hostname }}")):
+            out, _ = run("render_configuration", "--limit", "a")
+        self.assertEqual(out, "[*] Rendering configurations\nfrom stdin a\n")
+
+    def test_trim_and_lstrip_default_off(self):
+        template = "{% for i in range(2) %}\n  {{ i }}\n{% endfor %}"
+        out, _ = self.render(template, "--limit", "a")
+        self.assertEqual(out, "[*] Rendering configurations\n\n  0\n\n  1\n")
+        out, _ = self.render(template, "--limit", "a", "--trim")
+        self.assertEqual(out, "[*] Rendering configurations\n  0\n  1\n")
+        out, _ = self.render("  {% if true %}x{% endif %}", "--limit", "a")
+        self.assertEqual(out, "[*] Rendering configurations\n  x\n")
+        out, _ = self.render("  {% if true %}x{% endif %}", "--limit", "a", "--lstrip")
+        self.assertEqual(out, "[*] Rendering configurations\nx\n")
+
+    def test_empty_template(self):
+        out, err = self.render("  \n")
+        self.assertEqual(out, "")
+        self.assertEqual(err, "No configuration provided, file may be empty or waiting stdin input\n")
+
+    def test_template_error_is_printed_as_the_configuration(self):
+        # `render_jinja2` returns the syntax error message instead of raising, so the
+        # command prints it in place of the configuration, for each router
+        out, _ = self.render("{% if %}")
+        # Only the project's prefix is pinned, the rest of the message comes from Jinja2
+        header, *messages = out.splitlines()
+        self.assertEqual(header, "[*] Rendering configurations")
+        self.assertEqual(len(messages), 2)
+        for message in messages:
+            self.assertTrue(message.startswith("Syntax error in template at line 1: "), message)
