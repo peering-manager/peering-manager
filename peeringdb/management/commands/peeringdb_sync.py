@@ -60,7 +60,8 @@ class Command(SystemCommand):
             if not quiet:
                 self.stdout.write("done", self.style.SUCCESS)
 
-            self.stdout.write("[*] Updating AS details")
+            if not quiet:
+                self.stdout.write("[*] Updating AS details")
             for autonomous_system in AutonomousSystem.objects.all():
                 if autonomous_system.is_private:
                     continue
