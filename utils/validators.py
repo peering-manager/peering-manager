@@ -15,8 +15,8 @@ class AddressFamilyValidator(BaseValidator):
 
 @deconstructible
 class MACAddressValidator(BaseValidator):
-    # Match MAC addresses with 12 hex digits with either `:`, `-`, `.` or nothing as
-    # separator or EUI-64 formatted ones (usually used by Cisco devices)
+    """Not used, migration net.0007 imports it. `MACAddressField` checks the format itself."""
+
     compare = lambda self, value: (  # noqa: E731
         re.match(r"[0-9a-f]{2}([-:.]?)[0-9a-f]{2}(\\1[0-9a-f]{2}){4}$", value.lower())
         or re.match(r"([0-9a-f]{4}\.){2}[0-9a-f]{4}$", value.lower())
