@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from ..functions import *
@@ -70,3 +71,13 @@ class IRRASSetFunctions(TestCase):
         )
         self.assertEqual([("", "AS65535")], parse_irr_as_set(asn=65535, irr_as_set=""))
         self.assertEqual([("", "AS65535")], parse_irr_as_set(asn=65535, irr_as_set=None))
+
+
+class ValidationFunctions(TestCase):
+    def test_validate_no_control_characters(self):
+        for value in (None, "", "my pass", "p\u00e4ssw\u00f6rd", "p\"a's\\s"):
+            validate_no_control_characters(value)
+
+        for value in ("a\nb", "a\rb", "a\tb", "a\x00b", "a\x85b", "a\u2028b", "a\u2029b"):
+            with self.assertRaises(ValidationError, msg=repr(value)):
+                validate_no_control_characters(value)

@@ -9,7 +9,7 @@ from peering_manager.enums import IPFamily
 from peering_manager.models import OrganisationalModel, PrimaryModel
 
 from ..enums import BGPGroupStatus, BGPRole, BGPSessionStatus, BGPState
-from ..fields import TTLField
+from ..fields import SessionPasswordField, TTLField
 from .mixins import PolicyMixin
 
 __all__ = ("AbstractGroup", "BGPSession")
@@ -114,7 +114,7 @@ class BGPSession(PrimaryModel, PolicyMixin):
         choices=BGPSessionStatus,
         default=BGPSessionStatus.ENABLED,
     )
-    password = models.CharField(max_length=255, blank=True, null=True)
+    password = SessionPasswordField(max_length=255, blank=True, null=True)
     encrypted_password = models.CharField(max_length=255, blank=True, null=True)
     multihop_ttl = TTLField(
         blank=True,

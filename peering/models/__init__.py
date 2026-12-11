@@ -35,7 +35,7 @@ from ..enums import (
     PeeringRequestType,
     RequestedSessionStatus,
 )
-from ..fields import ASNField
+from ..fields import ASNField, SessionPasswordField
 from ..functions import (
     call_irr_as_set_as_list_resolver,
     parse_irr_as_set,
@@ -1257,7 +1257,7 @@ class RequestedSession(ChangeLoggedModel):
         verbose_name="Peer IP address",
         help_text="IP address that should be used locally for private peering session.",
     )
-    session_secret = models.CharField(max_length=255, blank=True)
+    session_secret = SessionPasswordField(max_length=255, blank=True)
     status = models.CharField(
         max_length=20,
         choices=RequestedSessionStatus,

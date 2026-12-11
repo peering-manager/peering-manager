@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import subprocess
+import unicodedata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -239,3 +240,12 @@ def validate_ip_address_not_network_nor_broadcast(
 ) -> None:
     validate_ip_address_not_network(value)
     validate_ip_address_not_broadcast(value)
+
+
+def validate_no_control_characters(value: str | None) -> None:
+    """
+    Raises a `ValidationError` if the value contains a control character (Unicode category Cc, for example line feed,
+    carriage return, tab or NUL), the line separator U+2028 or the paragraph separator U+2029.
+    """
+    if value and any(unicodedata.category(c) in {"Cc", "Zl", "Zp"} for c in value):
+        raise ValidationError("Enter a value without control characters or line breaks.")
