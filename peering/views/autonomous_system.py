@@ -310,7 +310,7 @@ class AutonomousSystemEmail(PermissionRequiredMixin, View):
         instance = get_object_or_404(AutonomousSystem, pk=kwargs["pk"])
 
         if not instance.can_receive_email:
-            redirect(instance.get_absolute_url())
+            return redirect(instance.get_absolute_url())
 
         form = AutonomousSystemEmailForm(request.POST)
         form.fields["recipient"].choices = instance.get_contact_email_addresses()
