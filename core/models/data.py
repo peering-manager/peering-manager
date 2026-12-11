@@ -226,7 +226,10 @@ class DataSource(PrimaryModel, JobsMixin):
             new_data_files = []
             for path in new_paths:
                 data_file = DataFile(source=self, path=path)
-                data_file.refresh_from_disk(source_root=local_path)
+                try:
+                    data_file.refresh_from_disk(source_root=local_path)
+                except FileNotFoundError:
+                    continue
                 data_file.full_clean()
                 new_data_files.append(data_file)
 
@@ -346,12 +349,23 @@ class DataFile(models.Model):
         """
         return yaml.safe_load(self.data_as_string)
 
+    def get_disk_path(self, source_root) -> Path:
+        """
+        Return the path of this file on disk. Refuse a path that leads outside of `source_root`, through `..` or a
+        symlink.
+        """
+        root = Path(source_root).resolve()
+        file_path = (root / self.path).resolve()
+        if not file_path.is_relative_to(root):
+            raise FileNotFoundError(f"{self.path} leads outside of the data source")
+        return file_path
+
     def refresh_from_disk(self, source_root) -> bool:
         """
         Update attributes of an instance based on the file on disk. If any attribute
         has changed, this function will return `True`.
         """
-        file_path = Path(source_root) / self.path
+        file_path = self.get_disk_path(source_root)
         file_hash = sha256_hash(file_path).hexdigest()
 
         has_changed = file_hash != self.hash
@@ -368,7 +382,7 @@ class DataFile(models.Model):
         Write data stored in the database for this file into a corresponding file on
         disk.
         """
-        file_path = Path(source_root) / self.path
+        file_path = self.get_disk_path(source_root)
 
         if file_path.is_file() and not overwrite:
             raise FileExistsError()
