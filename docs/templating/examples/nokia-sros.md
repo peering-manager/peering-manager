@@ -534,9 +534,9 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
 
             {#- MD5 Session password if set #}
             {%- if session.encrypted_password %}
-            authentication-key "{{ session.encrypted_password }}"
+            authentication-key "{{ session.encrypted_password | config_string(strict=True) }}"
             {%- elif session.password %}
-            authentication-key "{{ session.password }}"
+            authentication-key "{{ session.password | config_string(strict=True) }}"
             {%- endif %}
  
             {#- BGP Timers if set #}
@@ -615,9 +615,9 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
 
             {#- MD5 Session password if set #}
             {%- if session.encrypted_password  %}
-            authentication-key "{{ session.encrypted_password }}"
+            authentication-key "{{ session.encrypted_password | config_string(strict=True) }}"
             {%- elif session.password %}
-            authentication-key "{{ session.password }}"
+            authentication-key "{{ session.password | config_string(strict=True) }}"
             {%- endif %}
           
             {#- BGP Timers if set #}

@@ -141,6 +141,18 @@ Example:
 description "Peering: AS{{ a_s.asn }} - {{ a_s.name | config_string }}"
 ```
 
+With `strict=True`, the filter does not remove these characters. If the value
+contains one of them, the render stops, and the result is an error message
+instead of the configuration. If not, the filter returns the value unchanged.
+Use it for a value that must not change, for example a BGP session password:
+a password with a character removed does not match the password of the peer.
+
+Example:
+
+```no-highlight
+authentication-key "{{ session.password | config_string(strict=True) }}";
+```
+
 ## `tags`
 
 Returns an iterable structure for all tags assigned to an object.
@@ -536,9 +548,9 @@ Example:
 
 ```no-highlight
 {% if session.encrypted_password %}
-password encrypted {{ session.encrypted_password | cisco_password }}
+password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
 {% elif session.password %}
-password clear {{ session.password }}
+password clear {{ session.password | config_string(strict=True) }}
 {% endif %}
 ```
 
@@ -561,10 +573,10 @@ Examples:
 ```no-highlight
 {# Peer-group password with the group name as key #}
 {% set pg_name = "peer-" ~ bgp_group.slug ~ "-v4" %}
-neighbor {{ pg_name }} password {{ session.password | encrypt_password(router, pg_name) }}
+neighbor {{ pg_name }} password {{ session.password | encrypt_password(router, pg_name) | config_string(strict=True) }}
 
 {# Individual session password with IP as key #}
-neighbor {{ session | ip }} password {{ session.password | encrypt_password(router, session | ip) }}
+neighbor {{ session | ip }} password {{ session.password | encrypt_password(router, session | ip) | config_string(strict=True) }}
 ```
 
 ## `direct_peers` / `ixp_peers`

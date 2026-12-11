@@ -730,14 +730,21 @@ def quote(value, char='"'):
     return f"{char}{value}{char}"
 
 
-def config_string(value: object) -> str:
+def config_string(value: object, strict: bool = False) -> str:
     """
     Removes quotes, backslashes, asterisks and line breaks from a value.
+
+    With `strict`, raises an error instead of removing them.
     """
     if value is None:
         return ""
+    value = str(value)
     # Unicode categories: Cc = control characters (LF, CR, tab, ...), Zl = line separator, Zp = paragraph separator
-    return "".join(c for c in str(value) if c not in "\"'\\*" and unicodedata.category(c) not in {"Cc", "Zl", "Zp"})
+    cleaned = "".join(c for c in value if c not in "\"'\\*" and unicodedata.category(c) not in {"Cc", "Zl", "Zp"})
+    if strict and cleaned != value:
+        # The value is not in the message, because it can be a password
+        raise ValueError("value contains a character that config_string removes")
+    return cleaned
 
 
 def tags(value):

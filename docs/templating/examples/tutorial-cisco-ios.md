@@ -161,9 +161,9 @@ router bgp {{ local_as.asn }}
     neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
     neighbor {{ session | ip }} description {{ session.autonomous_system.name | as_ascii | config_string }}
         {%- if session.encrypted_password %}
-    neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password }}
+    neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
         {%- elif session.password %}
-    neighbor {{ session | ip }} password clear {{ session.password }}
+    neighbor {{ session | ip }} password clear {{ session.password | config_string(strict=True) }}
         {%- endif %}
     address-family ipv{{ session | ip_version }} unicast
       neighbor {{ session | ip }} activate
@@ -197,9 +197,9 @@ router bgp {{ local_as.asn }}
   neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
   neighbor {{ session | ip }} description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
-  neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password }}
+  neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
       {%- elif session.password %}
-  neighbor {{ session | ip }} password clear {{ session.password }}
+  neighbor {{ session | ip }} password clear {{ session.password | config_string(strict=True) }}
       {%- endif %}
   address-family ipv{{ session | ip_version }} unicast
     neighbor {{ session | ip }} activate

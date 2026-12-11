@@ -31,9 +31,9 @@ router bgp {{ local_as.asn }}
    no neighbor {{ session | ip }} enforce-first-as
     {%- endif %}
     {%- if session.encrypted_password %}
-   neighbor {{ session | ip }} password {{ session.encrypted_password }}
+   neighbor {{ session | ip }} password {{ session.encrypted_password | config_string(strict=True) }}
     {%- elif session.password %}
-   neighbor {{ session | ip }} password 0 {{ session.password }}
+   neighbor {{ session | ip }} password 0 {{ session.password | config_string(strict=True) }}
     {%- endif %}
     {%- if session.enabled %}
    no neighbor {{ session | ip }} shutdown

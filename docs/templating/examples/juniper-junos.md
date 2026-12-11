@@ -50,9 +50,9 @@ protocols {
                 export [ {{ session | iter_export_policies('slug') | join(' ') }} ];
       {%- endif %}
       {%- if session.encrypted_password %}
-                authentication-key "{{ session.encrypted_password }}";
+                authentication-key "{{ session.encrypted_password | config_string(strict=True) }}";
       {%- elif session.password %}
-                authentication-key "{{ session.password }}";
+                authentication-key "{{ session.password | config_string(strict=True) }}";
       {%- endif %}
                 peer-as {{ session.autonomous_system.asn }};
             }
@@ -108,9 +108,9 @@ protocols {
                 export [ {{ session | iter_export_policies('slug') | join(' ') }} ];
       {%- endif %}
       {%- if session.encrypted_password %}
-                authentication-key "{{ session.encrypted_password }}";
+                authentication-key "{{ session.encrypted_password | config_string(strict=True) }}";
       {%- elif session.password %}
-                authentication-key "{{ session.password }}";
+                authentication-key "{{ session.password | config_string(strict=True) }}";
       {%- endif %}
                 peer-as {{ session.autonomous_system.asn }};
             }

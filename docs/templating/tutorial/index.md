@@ -798,9 +798,9 @@ peer entries for both IPv4 and IPv6.
         neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
         neighbor {{ session | ip }} description {{ session.autonomous_system.name | as_ascii | config_string }}
         {%- if session.encrypted_password %}
-        neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password }}
+        neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
         {%- elif session.password %}
-        neighbor {{ session | ip }} password clear {{ session.password }}
+        neighbor {{ session | ip }} password clear {{ session.password | config_string(strict=True) }}
         {%- endif %}
         address-family ipv{{ session | ip_version }} unicast
           neighbor {{ session | ip }} activate
@@ -873,9 +873,9 @@ peer entries for both IPv4 and IPv6.
          remote-as {{ session.autonomous_system.asn }}
          description {{ session.autonomous_system.name | as_ascii | config_string }}
           {%- if session.encrypted_password %}
-         password encrypted {{ session.encrypted_password | cisco_password }}
+         password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
           {%- elif session.password %}
-         password clear {{ session.password }}
+         password clear {{ session.password | config_string(strict=True) }}
           {%- endif %}
           {%-if session.is_route_server %}
          no enforce-first-as

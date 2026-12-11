@@ -403,9 +403,9 @@ router bgp {{ local_as.asn }}
      remote-as {{ session.autonomous_system.asn }}
      description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
-     password encrypted {{ session.encrypted_password | cisco_password }}
+     password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
       {%- elif session.password %}
-     password clear {{ session.password }}
+     password clear {{ session.password | config_string(strict=True) }}
       {%- endif %}
       {%-if session.is_route_server %}
      no enforce-first-as
@@ -474,9 +474,9 @@ router bgp {{ local_as.asn }}
      remote-as {{ session.autonomous_system.asn }}
      description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
-     password encrypted {{ session.encrypted_password | cisco_password }}
+     password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
       {%- elif session.password %}
-     password clear {{ session.password }}
+     password clear {{ session.password | config_string(strict=True) }}
       {%- endif %}
       {% for tag in session.tags.all() %}
   	    {%- if tag.slug == "no-enforce-first-as" %}no {%-endif%}

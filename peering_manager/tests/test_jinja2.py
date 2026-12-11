@@ -567,6 +567,9 @@ class Jinja2FilterTestCase(TestCase):
         self.assertEqual("Téle_à_çiu", FILTER_DICT["config_string"]("Téle_à_çiu"))
         self.assertEqual("12345", FILTER_DICT["config_string"](12345))
         self.assertEqual("", FILTER_DICT["config_string"](None))
+        self.assertEqual("my pass", FILTER_DICT["config_string"]("my pass", strict=True))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["config_string"]('my"pass', strict=True)
 
     def test_tags(self):
         self.assertEqual(3, FILTER_DICT["tags"](self.a_s).count())
