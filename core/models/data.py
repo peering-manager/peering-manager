@@ -27,6 +27,7 @@ from ..signals import post_synchronisation, pre_synchronisation
 from .jobs import Job
 
 if TYPE_CHECKING:
+    from core.data_backends import DataBackend
     from core.models import ObjectChange
 
 logger = logging.getLogger("peering.manager.core.data")
@@ -43,16 +44,10 @@ class DataSource(PrimaryModel, JobsMixin):
     name = models.CharField(max_length=100, unique=True)
     type = models.CharField(max_length=50)
     source_url = models.CharField(max_length=200, verbose_name="URL")
-    status = models.CharField(
-        max_length=50,
-        choices=DataSourceStatus,
-        default=DataSourceStatus.NEW,
-        editable=False,
-    )
+    status = models.CharField(max_length=50, choices=DataSourceStatus, default=DataSourceStatus.NEW, editable=False)
     enabled = models.BooleanField(default=True)
     ignore_rules = models.TextField(
-        blank=True,
-        help_text="Patterns (one per line) matching files to ignore when synchronising",
+        blank=True, help_text="Patterns (one per line) matching files to ignore when synchronising"
     )
     parameters = models.JSONField(blank=True, null=True)
     last_synchronised = models.DateTimeField(blank=True, null=True, editable=False)
@@ -62,26 +57,20 @@ class DataSource(PrimaryModel, JobsMixin):
         permissions = [("synchronise_datasource", "Can synchronise data source")]
 
     @property
-    def backend_class(self):
+    def backend_class(self) -> type[DataBackend] | None:
         return registry[DATA_BACKENDS_KEY].get(self.type)
 
     @property
-    def url_scheme(self):
+    def url_scheme(self) -> str:
         return urlparse(self.source_url).scheme.lower()
 
     @property
-    def ready_for_synchronisation(self):
-        return self.enabled and self.status not in (
-            DataSourceStatus.QUEUED,
-            DataSourceStatus.SYNCHRONISING,
-        )
+    def ready_for_synchronisation(self) -> bool:
+        return self.enabled and self.status not in (DataSourceStatus.QUEUED, DataSourceStatus.SYNCHRONISING)
 
     @property
-    def ready_for_push(self):
-        return self.enabled and self.status not in (
-            DataSourceStatus.QUEUED,
-            DataSourceStatus.PUSHING,
-        )
+    def ready_for_push(self) -> bool:
+        return self.enabled and self.status not in (DataSourceStatus.QUEUED, DataSourceStatus.PUSHING)
 
     def __str__(self):
         return self.name
@@ -115,7 +104,7 @@ class DataSource(PrimaryModel, JobsMixin):
             raise ValidationError({"type": f"Unknown backend type: {self.type}"})
 
         # Ensure URL scheme matches the selected backend type
-        if self.backend_class.is_local and self.url_scheme not in ("file", ""):
+        if self.backend_class and self.backend_class.is_local and self.url_scheme not in ("file", ""):
             raise ValidationError(
                 {"source_url": "URLs for local sources must start with file:// (or should not have one)"}
             )
@@ -293,26 +282,14 @@ class DataFile(models.Model):
 
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(editable=False)
-    source = models.ForeignKey(
-        to="core.DataSource",
-        on_delete=models.CASCADE,
-        related_name="datafiles",
-        editable=False,
-    )
-    path = models.CharField(
-        max_length=1000,
-        editable=False,
-        help_text="File path relative to the data source's root",
-    )
+    source = models.ForeignKey(to="core.DataSource", on_delete=models.CASCADE, related_name="datafiles", editable=False)
+    path = models.CharField(max_length=1000, editable=False, help_text="File path relative to the data source's root")
     size = models.PositiveIntegerField(editable=False)
     hash = models.CharField(
         max_length=64,
         editable=False,
         validators=[
-            RegexValidator(
-                regex=r"^[0-9a-f]{64}$",
-                message="It must be composed of 64 hexadecimal characters.",
-            )
+            RegexValidator(regex=r"^[0-9a-f]{64}$", message="It must be composed of 64 hexadecimal characters.")
         ],
         help_text="SHA256 hash of the file data",
     )
@@ -321,10 +298,7 @@ class DataFile(models.Model):
     class Meta:
         ordering = ["source", "path"]
         constraints = [
-            models.UniqueConstraint(
-                fields=("source", "path"),
-                name="%(app_label)s_%(class)s_unique_source_path",
-            )
+            models.UniqueConstraint(fields=("source", "path"), name="%(app_label)s_%(class)s_unique_source_path")
         ]
 
     def __str__(self) -> str:
@@ -402,10 +376,7 @@ class AutoSynchronisationRecord(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=("object_type", "object_id"),
-                name="%(app_label)s_%(class)s_object",
-            ),
+            models.UniqueConstraint(fields=("object_type", "object_id"), name="%(app_label)s_%(class)s_object")
         ]
 
     def __str__(self) -> str:

@@ -4,10 +4,7 @@ __all__ = ("get_data_backend_choices", "register_data_backend")
 
 
 def get_data_backend_choices():
-    return [
-        (None, "---------"),
-        *[(name, cls.label) for name, cls in registry[DATA_BACKENDS_KEY].items()],
-    ]
+    return [(name, cls.label) for name, cls in registry[DATA_BACKENDS_KEY].items()]
 
 
 def register_data_backend():
