@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import contextlib
 from typing import TYPE_CHECKING, Any
 
 import django_filters
 from django.db.models import Q
 from django.utils import timezone
+
+from utils.functions import parse_asn
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -44,8 +45,9 @@ class HiddenPeerFilterSet(django_filters.FilterSet):
             | Q(peeringdb_ixlan__name__icontains=value)
             | Q(comments__icontains=value)
         )
-        with contextlib.suppress(ValueError):
-            qs_filter |= Q(peeringdb_network__asn__startswith=int(value.strip()))
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(peeringdb_network__asn__startswith=asn)
 
         return queryset.filter(qs_filter)
 
