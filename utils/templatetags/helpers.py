@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 import json
 import re
 from pathlib import Path
@@ -253,9 +253,9 @@ def date_span(date_value):
         return ""
 
     if isinstance(date_value, str):
-        date_value = datetime.datetime.strptime(date_value, "%Y-%m-%d").astimezone(tz=settings.TIME_ZONE).date()
+        date_value = dt.datetime.strptime(date_value, "%Y-%m-%d").astimezone(tz=settings.TIME_ZONE).date()
 
-    if type(date_value) is datetime.date:
+    if type(date_value) is dt.date:
         long = date(date_value, settings.DATE_FORMAT)
         short = date(date_value, settings.SHORT_DATE_FORMAT)
     else:

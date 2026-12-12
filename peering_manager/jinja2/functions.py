@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -13,7 +13,7 @@ def time_now(format: str = "%Y-%m-%dT%H:%M:%SZ", timezone: str = "") -> str:
     https://www.rfc-editor.org/rfc/rfc3339
     """
     tz = ZoneInfo(key=timezone or settings.TIME_ZONE)
-    return datetime.datetime.now(tz=tz).strftime(format=format)
+    return dt.datetime.now(tz=tz).strftime(format=format)
 
 
 FUNCTION_DICT = {"now": time_now}
