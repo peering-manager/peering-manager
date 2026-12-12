@@ -290,6 +290,100 @@ class ViewTestCases:
                 self.assertEqual(len(objectchanges), 1)
                 self.assertEqual(objectchanges[0].action, ObjectChangeAction.DELETE)
 
+    class BulkEditObjectsViewTestCase(ModelViewTestCase):
+        """
+        Edit multiple instances, leaving the unselected ones untouched.
+        """
+
+        bulk_edit_data = {}
+
+        def test_bulk_edit_objects(self):
+            pk_list = list(self._get_queryset().order_by("pk").values_list("pk", flat=True))
+            self.assertGreaterEqual(len(pk_list), 2, "Not enough objects to test bulk edit")
+            selected, unselected = pk_list[:-1], pk_list[-1:]
+            fields = list(self.bulk_edit_data)
+            before = {o.pk: self.model_to_dict(o, fields) for o in self._get_queryset()}
+            # An edit leaking to unselected objects is only visible if at least one of
+            # their field values differs, form-only keys (e.g. `add_tags`) do not count
+            for pk in unselected:
+                shared = {k: v for k, v in self.bulk_edit_data.items() if k in before[pk]}
+                self.assertNotEqual(
+                    before[pk], shared, f"Unselected object already holds {type(self).__name__}.bulk_edit_data"
+                )
+            request = {
+                "path": self._get_url("bulk_edit"),
+                "data": {"pk": selected, "_apply": True, **post_data(self.bulk_edit_data)},
+            }
+
+            # Try POST without permission, nothing must change
+            with disable_warnings("django.request"):
+                self.assertHttpStatus(self.client.post(**request), 403)
+            for instance in self._get_queryset():
+                self.assertEqual(self.model_to_dict(instance, fields), before[instance.pk])
+
+            # Try POST with permission
+            self.add_permissions("change")
+            self.assertHttpStatus(self.client.post(**request), 302)
+            for instance in self._get_queryset().filter(pk__in=selected):
+                self.assertInstanceEqual(instance, self.bulk_edit_data)
+            for instance in self._get_queryset().filter(pk__in=unselected):
+                self.assertEqual(self.model_to_dict(instance, fields), before[instance.pk])
+
+            # Verify ObjectChange creation, only for selected instances
+            if issubclass(self.model, ChangeLoggingMixin):
+                objectchanges = ObjectChange.objects.filter(
+                    changed_object_type=ContentType.objects.get_for_model(self.model)
+                )
+                for pk in selected:
+                    self.assertEqual(
+                        [c.action for c in objectchanges.filter(changed_object_id=pk)],
+                        [ObjectChangeAction.UPDATE],
+                    )
+                self.assertFalse(objectchanges.filter(changed_object_id__in=unselected).exists())
+
+    class BulkDeleteObjectsViewTestCase(ModelViewTestCase):
+        """
+        Delete multiple instances, leaving the unselected ones in place.
+        """
+
+        def test_bulk_delete_objects(self):
+            pk_list = list(self._get_queryset().order_by("pk").values_list("pk", flat=True))
+            self.assertGreaterEqual(len(pk_list), 2, "Not enough objects to test bulk delete")
+            selected, unselected = pk_list[:-1], pk_list[-1:]
+            request = {
+                "path": self._get_url("bulk_delete"),
+                "data": {"pk": selected, "confirm": True, "_confirm": True},
+            }
+
+            # Try POST without permission, nothing must be deleted
+            with disable_warnings("django.request"):
+                self.assertHttpStatus(self.client.post(**request), 403)
+            self.assertEqual(self._get_queryset().count(), len(pk_list))
+
+            self.add_permissions("delete")
+
+            # Without `_confirm` the view only renders the confirmation page
+            response = self.client.post(self._get_url("bulk_delete"), {"pk": selected})
+            self.assertHttpStatus(response, 200)
+            self.assertEqual(self._get_queryset().count(), len(pk_list))
+
+            # Confirm the deletion
+            self.assertHttpStatus(self.client.post(**request), 302)
+            self.assertFalse(self._get_queryset().filter(pk__in=selected).exists())
+            self.assertEqual(self._get_queryset().filter(pk__in=unselected).count(), len(unselected))
+
+            # Verify ObjectChange deletion, only for selected instances
+            if issubclass(self.model, ChangeLoggingMixin):
+                objectchanges = ObjectChange.objects.filter(
+                    changed_object_type=ContentType.objects.get_for_model(self.model)
+                )
+                for pk in selected:
+                    self.assertEqual(
+                        [c.action for c in objectchanges.filter(changed_object_id=pk)],
+                        [ObjectChangeAction.DELETE],
+                    )
+                self.assertFalse(objectchanges.filter(changed_object_id__in=unselected).exists())
+
     class ListObjectsViewTestCase(ModelViewTestCase):
         """
         Retrieve multiple instances.
@@ -339,6 +433,8 @@ class ViewTestCases:
         EditObjectViewTestCase,
         DeleteObjectViewTestCase,
         ListObjectsViewTestCase,
+        BulkEditObjectsViewTestCase,
+        BulkDeleteObjectsViewTestCase,
     ):
         """
         `TestCase` suitable for testing all standard `View` functions for primary
@@ -353,6 +449,8 @@ class ViewTestCases:
         EditObjectViewTestCase,
         DeleteObjectViewTestCase,
         ListObjectsViewTestCase,
+        BulkEditObjectsViewTestCase,
+        BulkDeleteObjectsViewTestCase,
     ):
         """
         `TestCase` suitable for all organizational objects such as tags.
@@ -366,6 +464,8 @@ class ViewTestCases:
         CreateObjectViewTestCase,
         EditObjectViewTestCase,
         DeleteObjectViewTestCase,
+        BulkEditObjectsViewTestCase,
+        BulkDeleteObjectsViewTestCase,
     ):
         """
         `TestCase` suitable for all contextual objects (no global list).

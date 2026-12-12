@@ -32,6 +32,9 @@ class CommunityTestCase(ViewTestCases.PrimaryObjectViewTestCase):
 class RelationshipTestCase(ViewTestCases.PrimaryObjectViewTestCase):
     model = Relationship
 
+    # No bulk edit view for relationships
+    test_bulk_edit_objects = None
+
     @classmethod
     def setUpTestData(cls):
         Relationship.objects.bulk_create(
@@ -43,7 +46,6 @@ class RelationshipTestCase(ViewTestCases.PrimaryObjectViewTestCase):
         )
 
         cls.form_data = {"name": "Test4", "slug": "test4", "color": Colour.RED}
-        cls.bulk_edit_data = {"description": "Foo"}
 
 
 class RoutingPolicyTestCase(ViewTestCases.PrimaryObjectViewTestCase):
