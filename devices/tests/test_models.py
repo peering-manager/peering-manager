@@ -248,16 +248,39 @@ class RouterTest(TestCase):
             session.refresh_from_db()
             self.assertEqual(BGPState.IDLE, session.bgp_state)
 
-    def test_set_napalm_configuration(self):
-        error, changes = self.router.set_napalm_configuration(None)
-        self.assertIsNotNone(error)
+    def test_set_napalm_configuration_unusable_router(self):
+        self.assertFalse(self.router.is_usable_for_task())
+        with (
+            patch.object(Router, "get_napalm_device") as get_device,
+            patch.object(Router, "open_napalm_device") as open_device,
+        ):
+            error, changes = self.router.set_napalm_configuration("set system host-name test")
+        self.assertEqual("device is unusable (check state or platform), cannot deploy config", error)
         self.assertIsNone(changes)
-        error, changes = self.router.set_napalm_configuration({})
-        self.assertIsNotNone(error)
-        self.assertIsNone(changes)
-        error, changes = self.router.set_napalm_configuration("")
-        self.assertIsNotNone(error)
-        self.assertIsNone(changes)
+        get_device.assert_not_called()
+        open_device.assert_not_called()
+
+    def test_set_napalm_configuration_empty(self):
+        router = Router.objects.create(
+            local_autonomous_system=self.local_as,
+            name="Usable",
+            hostname="usable.example.com",
+            status=DeviceStatus.ENABLED,
+            platform=Platform.objects.get(slug="juniper-junos"),
+        )
+        self.assertTrue(router.is_usable_for_task())
+
+        for config in (None, {}, "", "  \n\t "):
+            with (
+                self.subTest(config=config),
+                patch.object(Router, "get_napalm_device") as get_device,
+                patch.object(Router, "open_napalm_device") as open_device,
+            ):
+                error, changes = router.set_napalm_configuration(config)
+                self.assertEqual("no configuration found to be merged", error)
+                self.assertIsNone(changes)
+                get_device.assert_not_called()
+                open_device.assert_not_called()
 
     def _merge_with_failing_load(self, exception):
         device = MagicMock(spec=NetworkDriver)
