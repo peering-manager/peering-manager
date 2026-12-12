@@ -202,6 +202,9 @@ class PeeringDB:
                 local_object.delete()
                 return None, action
         except model.DoesNotExist:
+            # Object marked as deleted and unknown locally so there is nothing to do
+            if action == ObjectChangeAction.DELETE:
+                return None, None
             action = ObjectChangeAction.CREATE
             local_object = model()
 
