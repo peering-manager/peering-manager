@@ -81,3 +81,14 @@ class ValidationFunctions(TestCase):
         for value in ("a\nb", "a\rb", "a\tb", "a\x00b", "a\x85b", "a\u2028b", "a\u2029b"):
             with self.assertRaises(ValidationError, msg=repr(value)):
                 validate_no_control_characters(value)
+
+    def test_validate_no_refused_characters(self):
+        # No character is refused by default
+        validate_no_refused_characters('p"a\\s')
+
+        with override_settings(BGP_SESSION_PASSWORD_REFUSED_CHARACTERS='"\\'):
+            for value in (None, "", "my pass", "p\u00e4ss'"):
+                validate_no_refused_characters(value)
+            for value in ('p"ass', "p\\ass"):
+                with self.assertRaises(ValidationError, msg=repr(value)):
+                    validate_no_refused_characters(value)

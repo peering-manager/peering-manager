@@ -2,7 +2,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from .constants import ASN_MAX, ASN_MIN, TTL_MAX, TTL_MIN
-from .functions import validate_no_control_characters
+from .functions import validate_no_control_characters, validate_no_refused_characters
 
 
 class ASNField(models.BigIntegerField):
@@ -34,4 +34,4 @@ class TTLField(models.PositiveSmallIntegerField):
 
 class SessionPasswordField(models.CharField):
     description = "BGP session password field"
-    default_validators = [validate_no_control_characters]
+    default_validators = [validate_no_control_characters, validate_no_refused_characters]

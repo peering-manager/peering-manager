@@ -13,7 +13,7 @@ from ...constants import (
     format_ix_location,
 )
 from ...enums import PeeringRequestType
-from ...functions import validate_no_control_characters
+from ...functions import validate_no_control_characters, validate_no_refused_characters
 
 __all__ = (
     "PortalAffiliatedSerializer",
@@ -79,7 +79,10 @@ class PortalSessionEntrySerializer(serializers.Serializer):
     location = serializers.CharField(required=True)
     peer_ip = IPInterfaceField(required=True)
     session_secret = serializers.CharField(
-        required=False, allow_blank=True, default="", validators=[validate_no_control_characters]
+        required=False,
+        allow_blank=True,
+        default="",
+        validators=[validate_no_control_characters, validate_no_refused_characters],
     )
 
 

@@ -167,6 +167,7 @@ CONFIG_CONTEXT_MERGE_STRATEGY = {
 GIT_COMMIT_AUTHOR = getattr(configuration, "GIT_COMMIT_AUTHOR", "Peering Manager <no-reply@peering-manager.net>")
 GIT_COMMIT_MESSAGE = getattr(configuration, "GIT_COMMIT_MESSAGE", "Committed using Peering Manager")
 VALIDATE_BGP_COMMUNITY_VALUE = getattr(configuration, "VALIDATE_BGP_COMMUNITY_VALUE", True)
+BGP_SESSION_PASSWORD_REFUSED_CHARACTERS = getattr(configuration, "BGP_SESSION_PASSWORD_REFUSED_CHARACTERS", "")
 PEERING_REQUEST_SESSION_STATUS = getattr(configuration, "PEERING_REQUEST_SESSION_STATUS", "requested")
 PEERING_REQUEST_BLOCKS_SESSION_CREATION = getattr(configuration, "PEERING_REQUEST_BLOCKS_SESSION_CREATION", False)
 

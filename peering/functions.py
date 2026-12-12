@@ -249,3 +249,13 @@ def validate_no_control_characters(value: str | None) -> None:
     """
     if value and any(unicodedata.category(c) in {"Cc", "Zl", "Zp"} for c in value):
         raise ValidationError("Enter a value without control characters or line breaks.")
+
+
+def validate_no_refused_characters(value: str | None) -> None:
+    """
+    Raises a `ValidationError` if the value contains a character of the `BGP_SESSION_PASSWORD_REFUSED_CHARACTERS`
+    setting.
+    """
+    refused = settings.BGP_SESSION_PASSWORD_REFUSED_CHARACTERS
+    if value and any(c in refused for c in value):
+        raise ValidationError(f"Enter a value without these characters: {' '.join(refused)}")
