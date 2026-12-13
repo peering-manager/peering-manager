@@ -33,12 +33,13 @@ dependencies = [
     "PyYAML>=6.0,<6.1",
     "requests>=2.34,<2.35",
     "rq>=2.11,<2.12",
-    "social-auth-app-django>=6.0,<6.1",
+    # 8.x needs social-auth-core 7, which disables IdP-initiated SAML login and changes SAML user identifiers
+    "social-auth-app-django>=7.2,<7.3",
 ]
 
 [dependency-groups]
-dev = ["pre-commit>=4.2", "ruff>=0.12", "coverage[toml]>=7.10"]
-docs = ["zensical>=0.0.57,<0.1"]
+dev = ["prek>=0.6", "ruff>=0.12", "coverage[toml]>=7.10"]
+docs = ["zensical>=0.1,<0.2"]
 
 [project.urls]
 homepage = "https://peering-manager.net"
