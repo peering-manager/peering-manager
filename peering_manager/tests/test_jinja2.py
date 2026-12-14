@@ -262,6 +262,19 @@ class Jinja2FilterTestCase(TestCase):
         )
         self.assertIsNone(FILTER_DICT["local_ips"](Connection.objects.get(pk=self.ixp_connection.pk)))
 
+    def test_mac_leaves_eui_unchanged(self):
+        # mac() formats a copy, the connection's MAC address keeps printing as before
+        connection = Connection.objects.get(pk=self.ixp_connection.pk)
+        eui = connection.mac_address
+        dialect = eui.dialect
+        printed = str(eui)
+
+        for format, expected in (("cisco", "001b.7749.54fd"), ("bare", "001b774954fd"), ("", "00:1b:77:49:54:fd")):
+            with self.subTest(format=format):
+                self.assertEqual(expected, FILTER_DICT["mac"](connection, format=format))
+                self.assertIs(dialect, eui.dialect)
+                self.assertEqual(printed, str(connection.mac_address))
+
     def test_mac(self):
         self.assertEqual("00:1b:77:49:54:fd", FILTER_DICT["mac"](self.ixp_connection))
         self.assertEqual("00:1b:77:49:54:fd", FILTER_DICT["mac"]("00:1b:77:49:54:fd"))
