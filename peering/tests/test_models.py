@@ -9,8 +9,8 @@ from core.context_managers import SystemRequest, change_logging
 from core.models import ObjectChange
 from devices.models import PasswordAlgorithm, Platform, Router
 from net.models import Connection
+from peeringdb.models import Facility, IXLan, Network, NetworkIXLan, Organization
 from peeringdb.models import InternetExchange as PeeringDBIX
-from peeringdb.models import IXLan, Network, NetworkIXLan, Organization
 from utils.testing import load_json
 
 from ..enums import *
@@ -358,3 +358,75 @@ class InternetExchangePeeringSessionTest(TestCase):
         self.session.bgp_role = None
         self.session.is_route_server = True
         self.session.clean()
+
+
+class RequestedSessionTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.local_as = AutonomousSystem.objects.create(asn=64500, name="Local Test", affiliated=True)
+        cls.a_s = AutonomousSystem.objects.create(asn=64510, name="Test")
+        cls.ixp = InternetExchange.objects.create(
+            local_autonomous_system=cls.local_as, name="Test Group", slug="testgroup"
+        )
+        cls.ixp_connection = Connection.objects.create(vlan=2000, internet_exchange_point=cls.ixp)
+        cls.other_connection = Connection.objects.create(vlan=2001, internet_exchange_point=cls.ixp)
+        cls.facility = Facility.objects.create(name="Test Facility", org=Organization.objects.create(name="Test Org"))
+        cls.relationship = Relationship.objects.create(name="Test", slug="test")
+        InternetExchangePeeringSession.objects.create(
+            autonomous_system=cls.a_s, ixp_connection=cls.ixp_connection, ip_address="192.0.2.1"
+        )
+
+    def build(self, request_type, relationship=None, ip_address="192.0.2.2", **kwargs):
+        peering_request = PeeringRequest.objects.create(
+            requesting_asn=64501,
+            local_autonomous_system=self.local_as,
+            request_type=request_type,
+            relationship=relationship,
+        )
+        return RequestedSession(peering_request=peering_request, ip_address=ip_address, **kwargs)
+
+    def test_validate_creation_public_peering_without_connection(self):
+        requested_session = self.build(PeeringRequestType.PUBLIC_PEERING, ixp_connection=None)
+        # Raises `ValueError` and not `ValidationError`
+        with self.assertRaisesMessage(ValueError, "No connection specified."):
+            requested_session.validate_creation()
+
+    def test_validate_creation_public_peering_session_exists(self):
+        requested_session = self.build(
+            PeeringRequestType.PUBLIC_PEERING, ixp_connection=self.ixp_connection, ip_address="192.0.2.1"
+        )
+        with self.assertRaisesMessage(
+            ValueError, f"A session with IP 192.0.2.1 already exists on {self.ixp_connection}."
+        ):
+            requested_session.validate_creation()
+
+    def test_validate_creation_private_peering_without_facility(self):
+        requested_session = self.build(
+            PeeringRequestType.PRIVATE_PEERING, relationship=self.relationship, peeringdb_facility=None
+        )
+        with self.assertRaisesMessage(ValueError, "No facility specified."):
+            requested_session.validate_creation()
+
+    def test_validate_creation_private_peering_without_relationship(self):
+        requested_session = self.build(
+            PeeringRequestType.PRIVATE_PEERING, relationship=None, peeringdb_facility=self.facility
+        )
+        with self.assertRaisesMessage(
+            ValueError, "A relationship must be set on the peering request before accepting."
+        ):
+            requested_session.validate_creation()
+
+    def test_validate_creation(self):
+        cases = {
+            "public peering": self.build(PeeringRequestType.PUBLIC_PEERING, ixp_connection=self.ixp_connection),
+            # 192.0.2.1 has a session on `ixp_connection` only
+            "public peering, IP in use elsewhere": self.build(
+                PeeringRequestType.PUBLIC_PEERING, ixp_connection=self.other_connection, ip_address="192.0.2.1"
+            ),
+            "private peering": self.build(
+                PeeringRequestType.PRIVATE_PEERING, relationship=self.relationship, peeringdb_facility=self.facility
+            ),
+        }
+        for label, requested_session in cases.items():
+            with self.subTest(label):
+                self.assertIsNone(requested_session.validate_creation())
