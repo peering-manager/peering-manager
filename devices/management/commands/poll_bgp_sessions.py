@@ -28,7 +28,7 @@ class Command(BaseCommand):
             self.stdout.write(f"  - {router.hostname} ... ", ending="")
 
         if not as_task:
-            success = router.poll_bgp_sessions()
+            success, _ = router.poll_bgp_sessions()
             if not quiet:
                 if success:
                     self.stdout.write(self.style.SUCCESS("success"))
