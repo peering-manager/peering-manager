@@ -76,6 +76,8 @@ class IXAPITestCase(ViewTestCases.PrimaryObjectViewTestCase):
     model = IXAPI
 
     test_bulk_edit_objects = None
+    # No bulk delete view for IX-API endpoints
+    test_bulk_delete_objects = None
 
     @classmethod
     def setUpTestData(cls):
@@ -241,6 +243,7 @@ class TableConfigTestCase(
     ViewTestCases.GetObjectViewTestCase,
     ViewTestCases.ListObjectsViewTestCase,
     ViewTestCases.DeleteObjectViewTestCase,
+    ViewTestCases.BulkDeleteObjectsViewTestCase,
 ):
     model = TableConfig
 

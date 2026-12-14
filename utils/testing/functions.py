@@ -13,8 +13,10 @@ def disable_warnings(logger_name):
     logger = logging.getLogger(logger_name)
     current_level = logger.level
     logger.setLevel(logging.ERROR)
-    yield
-    logger.setLevel(current_level)
+    try:
+        yield
+    finally:
+        logger.setLevel(current_level)
 
 
 def load_json(filename):

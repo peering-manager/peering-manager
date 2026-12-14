@@ -96,7 +96,12 @@ class CommunityTest(TestCase):
             "65000:-1:100",
         ]
         for community in invalid:
-            with self.assertRaises(ValidationError, msg=f"{community} should be invalid"):
+            with (
+                self.subTest(community=community),
+                self.assertRaisesMessage(
+                    ValidationError, "BGP community does not match the standard, extended or large notation"
+                ),
+            ):
                 validate_bgp_community(community)
 
 

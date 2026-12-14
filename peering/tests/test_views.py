@@ -8,7 +8,7 @@ from peeringdb.models import InternetExchange as PeeringDBIX
 from peeringdb.models import IXLan, IXLanPrefix, Network, NetworkIXLan, Organization
 from utils.testing import ViewTestCases
 
-from ..enums import BGPSessionStatus, PeeringRequestStatus, PeeringRequestType
+from ..enums import BGPGroupStatus, BGPSessionStatus, PeeringRequestStatus, PeeringRequestType
 from ..models import *
 from ..views.internet_exchange import InternetExchangePeeringDBImport
 
@@ -71,7 +71,8 @@ class BGPGroupTestCase(ViewTestCases.PrimaryObjectViewTestCase):
             "comments": "",
             "tags": [],
         }
-        cls.bulk_edit_data = {"description": "New description"}
+        # The bulk edit form has no `description` field
+        cls.bulk_edit_data = {"status": BGPGroupStatus.DISABLED}
 
 
 class DirectPeeringSessionTestCase(ViewTestCases.PrimaryObjectViewTestCase):
@@ -128,7 +129,7 @@ class DirectPeeringSessionTestCase(ViewTestCases.PrimaryObjectViewTestCase):
             "tags": [],
         }
         cls.bulk_edit_data = {
-            "enabled": BGPSessionStatus.DISABLED,
+            "status": BGPSessionStatus.DISABLED,
             "comments": "New comments",
         }
 
@@ -335,7 +336,7 @@ class InternetExchangePeeringSessionTestCase(ViewTestCases.PrimaryObjectViewTest
         }
         cls.bulk_edit_data = {
             "is_route_server": True,
-            "enabled": False,
+            "status": BGPSessionStatus.DISABLED,
             "comments": "New comments",
         }
 
