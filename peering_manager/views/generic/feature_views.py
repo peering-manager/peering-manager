@@ -9,13 +9,26 @@ from core.tables import JobTable, ObjectChangeTable
 from extras.forms import JournalEntryForm
 from extras.models import JournalEntry
 from extras.tables import JournalEntryTable
+from utils.functions import get_permission_for_model
 from utils.htmx import htmx_partial
-from utils.views import ViewTab
+from utils.views import PermissionRequiredMixin, ViewTab
 
 __all__ = ("ObjectChangeLogView", "ObjectJobsView", "ObjectJournalView")
 
 
-class ObjectChangeLogView(View):
+class ObjectFeatureView(PermissionRequiredMixin, View):
+    """
+    Base class for the feature tabs of an object. A user needs the view permission on the object and the permission of
+    the tab.
+    """
+
+    tab: ViewTab
+
+    def get_permission_required(self) -> tuple[str, str]:
+        return (get_permission_for_model(self.kwargs["model"], "view"), self.tab.permission)
+
+
+class ObjectChangeLogView(ObjectFeatureView):
     """
     Present a history of changes made to a particular object. The model class must be
     passed as a keyword argument when referencing this view in a URL path. For
@@ -69,7 +82,7 @@ class ObjectChangeLogView(View):
         )
 
 
-class ObjectJobsView(View):
+class ObjectJobsView(ObjectFeatureView):
     """
     Render a list of all Jobs assigned to an object. For example:
 
@@ -125,7 +138,7 @@ class ObjectJobsView(View):
         )
 
 
-class ObjectJournalView(View):
+class ObjectJournalView(ObjectFeatureView):
     """
     Show all journal entries for an object. The model class must be passed as
     a keyword argument when referencing this view in a URL path. For example:
