@@ -1,0 +1,18 @@
+#:schema https://www.schemastore.org/prek.json
+
+[[repos]]
+repo = "https://github.com/astral-sh/uv-pre-commit"
+rev = "0.13.15"
+hooks = [{ id = "uv-lock" }]
+
+[[repos]]
+# Keep the rev equal to the ruff version in uv.lock, so the hook and `uv run ruff` apply the same rules.
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "v0.17.7"
+hooks = [{ id = "ruff-check" }, { id = "ruff-format" }]
+
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "requirements.txt", name = "requirements.txt", entry = "./scripts/requirements.sh", files = '^uv\.lock$', language = "system" },
+]

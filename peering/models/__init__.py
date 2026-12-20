@@ -35,7 +35,7 @@ from ..enums import (
     PeeringRequestType,
     RequestedSessionStatus,
 )
-from ..fields import ASNField
+from ..fields import ASNField, SessionPasswordField
 from ..functions import (
     call_irr_as_set_as_list_resolver,
     parse_irr_as_set,
@@ -516,20 +516,8 @@ class AutonomousSystem(PrimaryModel, PolicyMixin, JournalingMixin):
         """
         Returns a list of user defined CC contacts from settings
         """
-        addresses = []
-
-        # Extract user defined addresses
-        for email in settings.EMAIL_CC_CONTACTS:
-            if isinstance(email, tuple):
-                addresses.append(
-                    (
-                        email[0],
-                        f"{email[1]} - {email[0]}" if len(email) > 1 else email[0],
-                    )
-                )
-            else:
-                addresses.append((email, email))
-        return addresses
+        # Contacts are validated as (address, name) tuples in settings
+        return [(address, f"{name} - {address}") for address, name in settings.EMAIL_CC_CONTACTS]
 
     def get_email_context(self):
         """
@@ -1269,7 +1257,7 @@ class RequestedSession(ChangeLoggedModel):
         verbose_name="Peer IP address",
         help_text="IP address that should be used locally for private peering session.",
     )
-    session_secret = models.CharField(max_length=255, blank=True)
+    session_secret = SessionPasswordField(max_length=255, blank=True)
     status = models.CharField(
         max_length=20,
         choices=RequestedSessionStatus,

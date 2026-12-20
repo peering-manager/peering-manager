@@ -71,6 +71,7 @@
                 <th>ASN</th>
                 <th>IP Address</th>
                 <th>Location</th>
+                <th>Password</th>
               </tr>
             </thead>
             <tbody>
@@ -79,6 +80,16 @@
                 <td>AS{{ session.peering_request.requesting_asn }}</td>
                 <td>{{ session.ip_address }}</td>
                 <td>{{ session.ixp_connection.internet_exchange_point|render_none }}</td>
+                <td>
+                  {% if session.session_secret %}
+                  <div class="input-group input-group-sm">
+                    <input type="password" class="form-control" id="id_session_secret_{{ session.pk }}" value="{{ session.session_secret }}" aria-label="Password" disabled>
+                    <button type="button" class="btn btn-secondary" id="id_session_secret_{{ session.pk }}_reveal" aria-label="Show or hide the password"><i class="fa-fw fa-solid fa-eye"></i></button>
+                  </div>
+                  {% else %}
+                  {{ session.session_secret|render_none }}
+                  {% endif %}
+                </td>
               </tr>
               {% endfor %}
             </tbody>

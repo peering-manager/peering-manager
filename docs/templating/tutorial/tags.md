@@ -26,7 +26,7 @@ Coding this for route server can be done as follows:
         {%- if session.enabled %}
         neighbor {{ session | ip }}
         remote-as {{ session.autonomous_system.asn }}
-        description {{ session.autonomous_system.name | safe_string }}
+        description {{ session.autonomous_system.name | as_ascii | config_string }}
         {%-if session.is_route_server %}
         no enforce-first-as
         {%-else%}
@@ -54,7 +54,7 @@ In this example I show this for _direct sessions_:
         {%- if session.enabled %}
         neighbor {{ session | ip }}
         remote-as {{ session.autonomous_system.asn }}
-        description {{ session.autonomous_system.name | safe_string }}
+        description {{ session.autonomous_system.name | as_ascii | config_string }}
         {% for tag in session.tags.all() %}
   	     {%- if tag.slug == "no-enforce-first-as" %}no {%-endif%}
         {%-endfor%} enforce-first-as

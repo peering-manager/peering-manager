@@ -10,7 +10,7 @@ from devices.enums import DeviceStatus
 from peering.enums import BGPGroupStatus
 from peering_manager.models import PrimaryModel
 from peeringdb.models import NetworkIXLan
-from utils.validators import AddressFamilyValidator, MACAddressValidator
+from utils.validators import AddressFamilyValidator
 
 from ..enums import ConnectionStatus
 from ..fields import VLANField
@@ -41,12 +41,7 @@ class Connection(PrimaryModel):
     )
     status = models.CharField(max_length=20, choices=ConnectionStatus, default=ConnectionStatus.ENABLED)
     vlan = VLANField(verbose_name="VLAN", blank=True, null=True)
-    mac_address = MACAddressField(
-        verbose_name="MAC address",
-        blank=True,
-        null=True,
-        validators=[MACAddressValidator],
-    )
+    mac_address = MACAddressField(verbose_name="MAC address", blank=True, null=True)
     ipv6_address = InetAddressField(
         store_prefix_length=True,
         blank=True,

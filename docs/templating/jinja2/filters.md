@@ -83,16 +83,22 @@ Examples:
 {{ fc(contact) }}
 ```
 
-## `safe_string`
+## `as_ascii`
 
-Converts a string to another one using only safe characters (retaining only
-ASCII characters). This string should be usable in a configuration without
-encoding issues.
+Converts a string to ASCII. Accented characters lose their accent, and the
+characters that have no ASCII form are removed. Use it when a platform does not
+accept non-ASCII characters.
+
+This filter does not remove quotes or control characters. To write a value
+inside a quoted string, also use [`config_string`](#config_string).
+
+`safe_string` is the older name of this filter. It stays available for
+existing templates.
 
 Example:
 
 ```no-highlight
-description "Peering: AS{{ a_s.asn }} {{ a_s.name | safe_string }}"
+description "Peering: AS{{ a_s.asn }} {{ a_s.name | as_ascii | config_string }}"
 ```
 
 ## `quote`
@@ -101,11 +107,50 @@ Quote a value before displaying it as a string. The character/string used for
 quotation can be changed by using a second parameter to the filter. Default
 quotation character is `"`.
 
+This filter does not escape the quotes that are already in the value. If the
+value comes from an outside source such as PeeringDB, use
+[`config_string`](#config_string) first.
+
 Examples:
 
 ```no-highlight
 community {{ community.slug }} members {{ community.value | quote }}
 description {{ autonomous_system | quote('--') }}
+description {{ autonomous_system.name | config_string | quote }}
+```
+
+## `config_string`
+
+Removes these characters from a value:
+
+* single quotes, double quotes and backslashes
+* asterisks
+* the control characters of the Unicode category Cc (C0, DEL and C1), for
+  example line feed, carriage return, vertical tab, form feed and next line
+  (U+0085)
+* the line separator (U+2028) and the paragraph separator (U+2029)
+
+Use it on every value that comes from an outside source and goes inside a
+quoted string, for example the name of an autonomous system that Peering
+Manager gets from PeeringDB. Some network names in PeeringDB contain double
+quotes.
+
+Example:
+
+```no-highlight
+description "Peering: AS{{ a_s.asn }} - {{ a_s.name | config_string }}"
+```
+
+With `strict=True`, the filter does not remove these characters. If the value
+contains one of them, the render stops, and the result is an error message
+instead of the configuration. If not, the filter returns the value unchanged.
+Use it for a value that must not change, for example a BGP session password:
+a password with a character removed does not match the password of the peer.
+
+Example:
+
+```no-highlight
+authentication-key "{{ session.password | config_string(strict=True) }}";
 ```
 
 ## `tags`
@@ -503,9 +548,9 @@ Example:
 
 ```no-highlight
 {% if session.encrypted_password %}
-password encrypted {{ session.encrypted_password | cisco_password }}
+password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
 {% elif session.password %}
-password clear {{ session.password }}
+password clear {{ session.password | config_string(strict=True) }}
 {% endif %}
 ```
 
@@ -528,10 +573,10 @@ Examples:
 ```no-highlight
 {# Peer-group password with the group name as key #}
 {% set pg_name = "peer-" ~ bgp_group.slug ~ "-v4" %}
-neighbor {{ pg_name }} password {{ session.password | encrypt_password(router, pg_name) }}
+neighbor {{ pg_name }} password {{ session.password | encrypt_password(router, pg_name) | config_string(strict=True) }}
 
 {# Individual session password with IP as key #}
-neighbor {{ session | ip }} password {{ session.password | encrypt_password(router, session | ip) }}
+neighbor {{ session | ip }} password {{ session.password | encrypt_password(router, session | ip) | config_string(strict=True) }}
 ```
 
 ## `direct_peers` / `ixp_peers`

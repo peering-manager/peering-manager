@@ -114,7 +114,7 @@ end-policy
 ! Prefix-list for AS{{as.asn}}
 !
 prefix-set from-as{{as.asn}}
-  # {{as.name}}
+  # {{as.name | config_string}}
 {%- for thisprefix in as.prefixes.ipv4+as.prefixes.ipv6 %}
   {{thisprefix.prefix}}
   {%- if not thisprefix.exact %} le {{thisprefix['less-equal']}}{%-endif%}
@@ -123,7 +123,7 @@ prefix-set from-as{{as.asn}}
 end-set
 !
 route-policy prefixes-from-as{{as.asn}}
-  # {{as.name}}
+  # {{as.name | config_string}}
   if destination in from-as{{as.asn}} then
     pass
   else
@@ -221,7 +221,7 @@ end-set
 !
 {#- Here the order of statements is important - adding communities is last so they do not get removed by a policy #}
 route-policy as-{{as.asn}}-in
-  # {{as.name}}
+  # {{as.name | config_string}}
   apply prefixes-from-as{{as.asn}}
 {%- for policy in as | iter_import_policies()%}
   apply {{policy.name}}
@@ -239,7 +239,7 @@ route-policy as-{{as.asn}}-in
 end-policy
 !
 route-policy as-{{as.asn}}-out
-  # {{as.name}}
+  # {{as.name | config_string}}
 {%- for policy in as | iter_export_policies()%}
   apply {{policy.name}}
 {%-endfor%}
@@ -365,7 +365,7 @@ end-policy
     {%- if session.enabled %}
 ! Session with AS{{session.autonomous_system.asn}} ID:{{ session.id }} at {{ixp.name}}
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply unwanted-routes
   apply ix-{{ixp.slug}}-in
   apply as-{{session.autonomous_system.asn}}-in
@@ -375,7 +375,7 @@ route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
 end-policy
 !
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-out
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply as-{{session.autonomous_system.asn}}-out
   apply ix-{{ixp.slug}}-out
   {%- for policy in session | iter_export_policies()%}
@@ -401,11 +401,11 @@ router bgp {{ local_as.asn }}
     {%- if session.enabled %}
   neighbor {{ session | ip }}
      remote-as {{ session.autonomous_system.asn }}
-     description {{ session.autonomous_system.name | safe_string }}
+     description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
-     password encrypted {{ session.encrypted_password | cisco_password }}
+     password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
       {%- elif session.password %}
-     password clear {{ session.password }}
+     password clear {{ session.password | config_string(strict=True) }}
       {%- endif %}
       {%-if session.is_route_server %}
      no enforce-first-as
@@ -441,7 +441,7 @@ start of this file are used
   {%- if session.enabled %}
 ! Session with AS{{session.autonomous_system.asn}} ID:{{ session.id }} direct
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply unwanted-routes
   apply as-{{session.autonomous_system.asn}}-in
   apply {{session.relationship}}-in
@@ -451,7 +451,7 @@ route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
 end-policy
 !
 route-policy session-as{{session.autonomous_system.asn}}-id{{session.id}}-out
-  # {{session.autonomous_system.name}}
+  # {{session.autonomous_system.name | config_string}}
   apply as-{{session.autonomous_system.asn}}-out
   apply {{session.relationship}}-out
   {%- for policy in session | iter_export_policies()%}
@@ -472,11 +472,11 @@ router bgp {{ local_as.asn }}
     {%- if session.enabled %}
   neighbor {{ session | ip }}
      remote-as {{ session.autonomous_system.asn }}
-     description {{ session.autonomous_system.name | safe_string }}
+     description {{ session.autonomous_system.name | as_ascii | config_string }}
       {%- if session.encrypted_password %}
-     password encrypted {{ session.encrypted_password | cisco_password }}
+     password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
       {%- elif session.password %}
-     password clear {{ session.password }}
+     password clear {{ session.password | config_string(strict=True) }}
       {%- endif %}
       {% for tag in session.tags.all() %}
   	    {%- if tag.slug == "no-enforce-first-as" %}no {%-endif%}

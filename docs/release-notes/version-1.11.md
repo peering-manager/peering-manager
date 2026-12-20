@@ -1,3 +1,63 @@
+## Version 1.11.2 | MARK I (Bug fixes release) | 2026-12-20
+
+> [!WARNING]
+> This release fixes three security issues:
+>
+> * [GHSA-6rm5-v8cg-w957](https://github.com/peering-manager/peering-manager/security/advisories/GHSA-6rm5-v8cg-w957): a push could follow a symlink and write a file outside the data source.
+> * [GHSA-j3vp-5f43-qx8r](https://github.com/peering-manager/peering-manager/security/advisories/GHSA-j3vp-5f43-qx8r): a user with no permissions could change or delete objects with the API bulk actions.
+> * [GHSA-rc24-gq2m-fr53](https://github.com/peering-manager/peering-manager/security/advisories/GHSA-rc24-gq2m-fr53): a user with no permissions could read all objects through the API.
+
+### Potentially Breaking Changes
+
+* The API requires the view permission to read objects
+* `EMAIL["CC_CONTACTS"]` must be a list of `(address, name)` tuples, or Peering Manager does not start
+* You cannot save a BGP session whose password contains control characters
+* A custom `SOCIAL_AUTH_PIPELINE` needs `social_core.pipeline.social_auth.social_names` after `social_details` to fill first and last names
+
+> [!NOTE]
+> Version 1.12 will remove the `LOGIN_REQUIRED` setting and will always require a login.
+
+### New Features
+
+#### `config_string` filter for values in router configurations
+
+Templates write values from outside sources, such as AS names from PeeringDB or passwords from peering requests. A quote or a line break in such a value can end a string or start a new command.
+
+The new `config_string` filter removes quotes, backslashes, asterisks, line breaks and control characters. With `strict=True`, the filter does not change the value. If the value contains one of these characters, the render fails with an error. Use `strict=True` for values that must not change, such as BGP session passwords.
+
+The configuration examples in the documentation now use `config_string` for AS names and `config_string(strict=True)` for passwords. If your templates come from these examples, update them the same way.
+
+The `safe_string` filter is now `as_ascii`, because it only converts a value to ASCII. The old name still works for now.
+
+### Enhancements
+
+* Add the `BGP_SESSION_PASSWORD_REFUSED_CHARACTERS` setting to refuse more characters in BGP session passwords
+* Show the requested session passwords in the dialog that accepts a peering request
+* Store the PeeringDB metadata of networks and network IX LANs
+
+### Bug Fixes
+
+* Check permissions on bulk changes and bulk deletes through the API
+* Check the permission to send e-mails before the API renders an e-mail
+* Check the API token permissions before the token form shows
+* Check permissions in the change log, jobs and journal tabs
+* Refuse to push a configuration outside its data source
+* Hide the prefix JSON export and the router ping button from users without the view permission
+* Do not send an e-mail to an AS that cannot receive e-mails
+* Fix a server error when a session password starts with `$9$` or `7 ` but does not decode
+* Treat a Juniper `$9$` password as encrypted only if all its characters belong to the cipher
+* Stop the `render_configuration` command with a message when the template is empty
+* Do not offer an empty type in the data source form
+* [#995](https://github.com/peering-manager/peering-manager/issues/995) Show the list action drop-down menus in full
+* [#996](https://github.com/peering-manager/peering-manager/issues/996) Scroll the expanded sidebar back to the top
+* [#1000](https://github.com/peering-manager/peering-manager/issues/1000) Fix the quick search of list views for users with only the view permission
+
+### Code Housekeeping / Code Quality
+
+* Upgrade Django to 6.1.4
+* Upgrade social-auth-core to 6.2 to fix package vulnerabilities
+* Replace `pre-commit` with `prek`, and run all git hooks in CI
+
 ## Version 1.11.1 | MARK I (Bug fixes release) | 2026-10-24
 
 > [!WARNING]

@@ -9,7 +9,7 @@ from peering_manager.forms import (
     PeeringManagerModelForm,
 )
 from peering_manager.registry import DATA_BACKENDS_KEY, registry
-from utils.forms import get_field_value
+from utils.forms import add_blank_choice, get_field_value
 from utils.forms.constants import BOOLEAN_WITH_BLANK_CHOICES
 from utils.forms.fields import DynamicModelChoiceField, DynamicModelMultipleChoiceField
 from utils.forms.fields.fields import CommentField
@@ -111,7 +111,7 @@ class DataSourceForm(PeeringManagerModelForm):
 
 
 class DataSourceBulkEditForm(PeeringManagerModelBulkEditForm):
-    type = forms.ChoiceField(required=False, choices=get_data_backend_choices)
+    type = forms.ChoiceField(required=False, choices=lambda: add_blank_choice(get_data_backend_choices()))
     enabled = forms.NullBooleanField(required=False, widget=BulkEditNullBooleanSelect())
     description = forms.CharField(required=False, max_length=200)
     comments = CommentField()

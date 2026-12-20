@@ -550,8 +550,9 @@ class Jinja2FilterTestCase(TestCase):
         with self.assertRaises(ValueError):
             FILTER_DICT["strip_irr_sources"](12345)
 
-    def test_safe_string(self):
-        self.assertEqual("Tele_a_ciu", FILTER_DICT["safe_string"]("Téle_à_çiu"))
+    def test_as_ascii(self):
+        self.assertEqual("Tele_a_ciu", FILTER_DICT["as_ascii"]("Téle_à_çiu"))
+        self.assertIs(FILTER_DICT["as_ascii"], FILTER_DICT["safe_string"])
 
     def test_quote(self):
         self.assertEqual('"example"', FILTER_DICT["quote"]("example"))
@@ -559,6 +560,16 @@ class Jinja2FilterTestCase(TestCase):
         self.assertEqual('"12345"', FILTER_DICT["quote"](12345))
         for i in (None, "", [], {}):
             self.assertEqual("", FILTER_DICT["quote"](i))
+
+    def test_config_string(self):
+        self.assertEqual("UAB CGATES", FILTER_DICT["config_string"]('UAB "CGATES"'))
+        self.assertEqual("ab", FILTER_DICT["config_string"]("a'\\*\n\r\t\v\f\x00\x1b\x7f\x85\u2028\u2029b"))
+        self.assertEqual("Téle_à_çiu", FILTER_DICT["config_string"]("Téle_à_çiu"))
+        self.assertEqual("12345", FILTER_DICT["config_string"](12345))
+        self.assertEqual("", FILTER_DICT["config_string"](None))
+        self.assertEqual("my pass", FILTER_DICT["config_string"]("my pass", strict=True))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["config_string"]('my"pass', strict=True)
 
     def test_tags(self):
         self.assertEqual(3, FILTER_DICT["tags"](self.a_s).count())

@@ -283,7 +283,7 @@ To enable filtering for a peering AS, we use a _tag_.
       {%- for tag in as.tags.all() if tag.slug == "filter-prefixes" and as.prefixes %}
       {#- If you want prefix filtering for an as, apply a tag  #}
     !
-    ! Prefix-lists for AS{{as.asn}} - {{as.name}}
+    ! Prefix-lists for AS{{as.asn}} - {{as.name | config_string}}
     !
         {%- for thisprefix in as.prefixes.ipv4 %}
     ip prefix-list {{p}}from-as{{as.asn}} permit {{thisprefix.prefix}}
@@ -322,10 +322,10 @@ To enable filtering for a peering AS, we use a _tag_.
     {%- for as in autonomous_systems %}
       {%- for tag in as.tags.all() if tag.slug == "filter-prefixes" and as.prefixes %}
     !
-    ! Prefix-list for AS{{as.asn}} - {{as.name}}
+    ! Prefix-list for AS{{as.asn}} - {{as.name | config_string}}
     !
     prefix-set {{p}}from-as{{as.asn}}
-      # AS{{as.asn}} - {{as.name}}
+      # AS{{as.asn}} - {{as.name | config_string}}
         {%- for thisprefix in as.prefixes.ipv4+as.prefixes.ipv6 %}
       {{thisprefix.prefix}}
       {%- if not thisprefix.exact %} le {{thisprefix['less-equal']}}{%-endif%}
@@ -334,7 +334,7 @@ To enable filtering for a peering AS, we use a _tag_.
     end-set
     !
     route-policy {{p}}prefixes-from-as{{as.asn}}
-      # AS{{as.asn}} - {{as.name}}
+      # AS{{as.asn}} - {{as.name | config_string}}
       if destination in {{p}}from-as{{as.asn}} then
         pass
       else
@@ -598,7 +598,7 @@ Now we define templates for the different platforms.
     !
     {#- Here the order of statements is important - adding communities is last so they do not get removed by a policy #}
     route-policy {{p}}as-{{as.asn}}-in
-      # {{as.name}}
+      # {{as.name | config_string}}
       apply {{p}}prefixes-from-as{{as.asn}}
       {%- for policy in as | iter_import_policies()%}
       apply {{p}}{{policy.name}}
@@ -612,7 +612,7 @@ Now we define templates for the different platforms.
     end-policy
     !
     route-policy {{p}}as-{{as.asn}}-out
-      # {{as.name}}
+      # {{as.name | config_string}}
     {%- for policy in as | iter_export_policies()%}
       apply {{p}}{{policy.name}}
     {%-endfor%}
@@ -692,7 +692,7 @@ Now we define templates for the different platforms.
         {%- if session.enabled %}
     ! Session with AS{{session.autonomous_system.asn}} ID:{{ session.id }} at {{ixp.name}}
     route-policy {{p}}session-as{{session.autonomous_system.asn}}-id{{session.id}}-in
-      # {{session.autonomous_system.name}}
+      # {{session.autonomous_system.name | config_string}}
       apply {{p}}ix-{{ixp.slug}}-in
       apply {{p}}as-{{session.autonomous_system.asn}}-in
       {%- for policy in session | iter_import_policies()%}
@@ -701,7 +701,7 @@ Now we define templates for the different platforms.
     end-policy
     !
     route-policy {{p}}session-as{{session.autonomous_system.asn}}-id{{session.id}}-out
-      # {{session.autonomous_system.name}}
+      # {{session.autonomous_system.name | config_string}}
       apply {{p}}ix-{{ixp.slug}}-out
       apply {{p}}as-{{session.autonomous_system.asn}}-out
       {%- for policy in session | iter_export_policies()%}
@@ -794,13 +794,13 @@ peer entries for both IPv4 and IPv6.
     {%- for ixp in internet_exchange_points %}
       {%- for session in ixp |  sessions %}
         {%- if session.enabled %}
-        ! AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | safe_string }}
+        ! AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | as_ascii | config_string }}
         neighbor {{ session | ip }} remote-as {{ session.autonomous_system.asn }}
-        neighbor {{ session | ip }} description {{ session.autonomous_system.name | safe_string }}
+        neighbor {{ session | ip }} description {{ session.autonomous_system.name | as_ascii | config_string }}
         {%- if session.encrypted_password %}
-        neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password }}
+        neighbor {{ session | ip }} password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
         {%- elif session.password %}
-        neighbor {{ session | ip }} password clear {{ session.password }}
+        neighbor {{ session | ip }} password clear {{ session.password | config_string(strict=True) }}
         {%- endif %}
         address-family ipv{{ session | ip_version }} unicast
           neighbor {{ session | ip }} activate
@@ -871,11 +871,11 @@ peer entries for both IPv4 and IPv6.
         {%- if session.enabled %}
       neighbor {{ session | ip }}
          remote-as {{ session.autonomous_system.asn }}
-         description {{ session.autonomous_system.name | safe_string }}
+         description {{ session.autonomous_system.name | as_ascii | config_string }}
           {%- if session.encrypted_password %}
-         password encrypted {{ session.encrypted_password | cisco_password }}
+         password encrypted {{ session.encrypted_password | cisco_password | config_string(strict=True) }}
           {%- elif session.password %}
-         password clear {{ session.password }}
+         password clear {{ session.password | config_string(strict=True) }}
           {%- endif %}
           {%-if session.is_route_server %}
          no enforce-first-as

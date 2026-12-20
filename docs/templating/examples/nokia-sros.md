@@ -502,7 +502,7 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
           delete neighbor {{ session | ip }}
           {%- if session.enabled or disabled or 'maintenance' in session.status %}
           neighbor {{ session | ip }} {
-            description "{{ session.autonomous_system.name }}"
+            description "{{ session.autonomous_system.name | config_string }}"
             {%- if disabled %}
             admin-state disable
             {%- endif %}
@@ -534,9 +534,9 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
 
             {#- MD5 Session password if set #}
             {%- if session.encrypted_password %}
-            authentication-key "{{ session.encrypted_password }}"
+            authentication-key "{{ session.encrypted_password | config_string(strict=True) }}"
             {%- elif session.password %}
-            authentication-key "{{ session.password }}"
+            authentication-key "{{ session.password | config_string(strict=True) }}"
             {%- endif %}
  
             {#- BGP Timers if set #}
@@ -583,7 +583,7 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
           {%- set disabled = session.status == 'disabled' %}
           {%- if session.enabled or disabled or 'maintenance' in session.status %}
           neighbor {{ session | ip }} {
-            description "{{ session.autonomous_system.name }}"
+            description "{{ session.autonomous_system.name | config_string }}"
             {%- if disabled %}
             admin-state disable
             {%- endif %}
@@ -615,9 +615,9 @@ This config part creates the individual BGP Neighbors. We have two seperate loop
 
             {#- MD5 Session password if set #}
             {%- if session.encrypted_password  %}
-            authentication-key "{{ session.encrypted_password }}"
+            authentication-key "{{ session.encrypted_password | config_string(strict=True) }}"
             {%- elif session.password %}
-            authentication-key "{{ session.password }}"
+            authentication-key "{{ session.password | config_string(strict=True) }}"
             {%- endif %}
           
             {#- BGP Timers if set #}
@@ -833,7 +833,7 @@ This part is the creation of communities. For every community we want to set on 
 {%- for as in autonomous_systems %}
         {%- for tag in as.tags.all() if tag.slug == "filter-prefixes-v4" %}
 
-        # IPv4 Prefix-lists for AS{{as.asn}} - {{as.name}}
+        # IPv4 Prefix-lists for AS{{as.asn}} - {{as.name | config_string}}
         {%- if delete_config %}
         delete policy-statement "{{p}}FROM-AS{{as.asn}}-V4"
         {%- endif %}
@@ -872,7 +872,7 @@ This part is the creation of communities. For every community we want to set on 
         {%- endfor %}
         {%- for tag in as.tags.all() if tag.slug == "filter-prefixes-v6" %}
 
-        # IPv6 Prefix-lists for AS{{as.asn}} - {{as.name}}
+        # IPv6 Prefix-lists for AS{{as.asn}} - {{as.name | config_string}}
         {%- if delete_config %}
         delete policy-statement "{{p}}FROM-AS{{as.asn}}-V6"
         {%- endif %}

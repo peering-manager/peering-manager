@@ -25,7 +25,7 @@ HOSTNAME = platform.node()
 BASE_DIR = Path(__file__).resolve().parent.parent
 DOCS_DIR = BASE_DIR / "docs"
 
-VERSION = "1.11.2-dev"
+VERSION = "1.11.3-dev"
 
 major, minor, _ = platform.python_version_tuple()
 if (int(major), int(minor)) < (3, 12):
@@ -91,6 +91,15 @@ PAGINATE_COUNT = getattr(configuration, "PAGINATE_COUNT", 20)
 MAX_PAGE_SIZE = getattr(configuration, "MAX_PAGE_SIZE", 1000)
 DEFAULT_USER_PREFERENCES = getattr(configuration, "DEFAULT_USER_PREFERENCES", {})
 METRICS_ENABLED = getattr(configuration, "METRICS_ENABLED", False)
+
+# Drop log records during tests
+if "test" in sys.argv:
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"null": {"class": "logging.NullHandler"}},
+        "root": {"handlers": ["null"]},
+    }
 
 SESSION_FILE_PATH = getattr(configuration, "SESSION_FILE_PATH", None)
 SESSION_COOKIE_NAME = getattr(configuration, "SESSION_COOKIE_NAME", "sessionid")
@@ -158,6 +167,7 @@ CONFIG_CONTEXT_MERGE_STRATEGY = {
 GIT_COMMIT_AUTHOR = getattr(configuration, "GIT_COMMIT_AUTHOR", "Peering Manager <no-reply@peering-manager.net>")
 GIT_COMMIT_MESSAGE = getattr(configuration, "GIT_COMMIT_MESSAGE", "Committed using Peering Manager")
 VALIDATE_BGP_COMMUNITY_VALUE = getattr(configuration, "VALIDATE_BGP_COMMUNITY_VALUE", True)
+BGP_SESSION_PASSWORD_REFUSED_CHARACTERS = getattr(configuration, "BGP_SESSION_PASSWORD_REFUSED_CHARACTERS", "")
 PEERING_REQUEST_SESSION_STATUS = getattr(configuration, "PEERING_REQUEST_SESSION_STATUS", "requested")
 PEERING_REQUEST_BLOCKS_SESSION_CREATION = getattr(configuration, "PEERING_REQUEST_BLOCKS_SESSION_CREATION", False)
 
@@ -419,7 +429,10 @@ MAILERS = {
         },
     }
 }
+# CC contacts are used as form choices as they are, so they must be (address, name) tuples
 EMAIL_CC_CONTACTS = EMAIL.get("CC_CONTACTS", [])
+if not all(isinstance(c, tuple) and len(c) == 2 for c in EMAIL_CC_CONTACTS):
+    raise ImproperlyConfigured("EMAIL['CC_CONTACTS'] must be a list of (address, name) tuples.")
 if EMAIL:
     SERVER_EMAIL = EMAIL.get("FROM_ADDRESS")
     EMAIL_SUBJECT_PREFIX = EMAIL.get("SUBJECT_PREFIX")
@@ -474,6 +487,7 @@ MIDDLEWARE = [
 # Django social auth
 SOCIAL_AUTH_PIPELINE = (
     "social_core.pipeline.social_auth.social_details",
+    "social_core.pipeline.social_auth.social_names",
     "social_core.pipeline.social_auth.social_uid",
     "social_core.pipeline.social_auth.social_user",
     "social_core.pipeline.user.get_username",

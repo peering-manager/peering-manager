@@ -24,7 +24,7 @@ protocols {
       {%- if not session.enabled %}{#- Junos>=19.1 #}
                 shutdown;
       {%- endif %}
-                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name }}";
+                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | config_string }}";
       {%- if family == 6 and session.autonomous_system.ipv6_max_prefixes > 0 %}
                 family inet6 {
                     unicast {
@@ -50,9 +50,9 @@ protocols {
                 export [ {{ session | iter_export_policies('slug') | join(' ') }} ];
       {%- endif %}
       {%- if session.encrypted_password %}
-                authentication-key "{{ session.encrypted_password }}";
+                authentication-key "{{ session.encrypted_password | config_string(strict=True) }}";
       {%- elif session.password %}
-                authentication-key "{{ session.password }}";
+                authentication-key "{{ session.password | config_string(strict=True) }}";
       {%- endif %}
                 peer-as {{ session.autonomous_system.asn }};
             }
@@ -82,7 +82,7 @@ protocols {
       {%- if not session.enabled %}{#- Junos>=19.1 #}
                 shutdown;
       {%- endif %}
-                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name }}";
+                description "Peering: AS{{ session.autonomous_system.asn }} - {{ session.autonomous_system.name | config_string }}";
       {%- if family == 6 and session.autonomous_system.ipv6_max_prefixes > 0 %}
                 family inet6 {
                     unicast {
@@ -108,9 +108,9 @@ protocols {
                 export [ {{ session | iter_export_policies('slug') | join(' ') }} ];
       {%- endif %}
       {%- if session.encrypted_password %}
-                authentication-key "{{ session.encrypted_password }}";
+                authentication-key "{{ session.encrypted_password | config_string(strict=True) }}";
       {%- elif session.password %}
-                authentication-key "{{ session.password }}";
+                authentication-key "{{ session.password | config_string(strict=True) }}";
       {%- endif %}
                 peer-as {{ session.autonomous_system.asn }};
             }

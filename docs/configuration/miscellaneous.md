@@ -171,6 +171,27 @@ fit the user needs.
 
 ---
 
+## BGP_SESSION_PASSWORD_REFUSED_CHARACTERS
+
+Default: `""`
+
+The characters that a BGP session password cannot contain. Peering Manager
+refuses a password with one of these characters when a user enters it in the
+web interface or the API, and when a peer sends it through the peering portal.
+A session whose stored password contains one of these characters cannot be
+saved until a user changes the password.
+
+Peering Manager always refuses control characters, such as a line break or a
+tab, and the Unicode line and paragraph separators. Use this setting to refuse
+more characters, for example the characters that your configuration templates
+cannot write in a password:
+
+```python
+BGP_SESSION_PASSWORD_REFUSED_CHARACTERS = '"\\'
+```
+
+---
+
 ## PEERING_REQUEST_SESSION_STATUS
 
 Default: `"requested"`

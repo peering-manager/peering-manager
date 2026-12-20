@@ -7,7 +7,7 @@ from core.enums import ObjectChangeAction
 from core.models import ObjectChange
 from peering_manager.models import ChangeLoggingMixin
 
-from .base import ModelTestCase
+from .base import ModelTestCase, TestCase
 from .functions import disable_warnings, post_data
 
 __all__ = ("ModelViewTestCase", "ViewTestCases")
@@ -97,11 +97,15 @@ class ViewTestCases:
 
         @override_settings(LOGIN_REQUIRED=True)
         def test_get_object_changelog(self):
+            self.add_permissions("view")
+            TestCase.add_permissions(self, "core.view_objectchange")
             url = self._get_url("changelog", self._get_queryset().first())
             self.assertHttpStatus(self.client.get(url), 200)
 
         @override_settings(LOGIN_REQUIRED=True)
         def test_get_object_changelog_htmx(self):
+            self.add_permissions("view")
+            TestCase.add_permissions(self, "core.view_objectchange")
             url = self._get_url("changelog", self._get_queryset().first())
             response = self.client.get(url, headers={"HX-Request": "true"})
             self.assertHttpStatus(response, 200)
@@ -141,11 +145,15 @@ class ViewTestCases:
 
         @override_settings(LOGIN_REQUIRED=True)
         def test_get_object_journal(self):
+            self.add_permissions("view")
+            TestCase.add_permissions(self, "extras.view_journalentry")
             url = self._get_url("journal", self._get_queryset().first())
             self.assertHttpStatus(self.client.get(url), 200)
 
         @override_settings(LOGIN_REQUIRED=True)
         def test_get_object_journal_htmx(self):
+            self.add_permissions("view")
+            TestCase.add_permissions(self, "extras.view_journalentry")
             url = self._get_url("journal", self._get_queryset().first())
             response = self.client.get(url, headers={"HX-Request": "true"})
             self.assertHttpStatus(response, 200)

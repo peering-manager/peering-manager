@@ -76,29 +76,14 @@ class CiscoType7Cipher(PasswordCipher):
     The key parameter is not used for this algorithm.
     """
 
-    def is_encrypted(self, value: str) -> bool:
-        """
-        Check if a value is Cisco Type 7 encrypted.
-        """
-        if not value:
-            return False
-        return value.startswith(MAGIC)
+    magic = MAGIC
 
-    def decrypt(self, value: str, key: str = "") -> str:
-        """
-        Decrypt a Cisco Type 7 encrypted password.
-        """
-        if not value:
-            return ""
-        if not self.is_encrypted(value):
-            return value
-
-        value = value.replace(MAGIC, "")
-
+    def _decrypt(self, value: str, key: str) -> str:
         decrypted = ""
 
-        regex = re.compile("(^[0-9A-Fa-f]{2})([0-9A-Fa-f]+)")
-        result = regex.search(value)
+        result = re.fullmatch(r"([0-9A-Fa-f]{2})((?:[0-9A-Fa-f]{2})+)", value[len(MAGIC) :])
+        if not result:
+            raise ValueError("Invalid Cisco Type 7 string")
 
         s, e = int(result.group(1), 16), result.group(2)
         for position in range(0, len(e), 2):

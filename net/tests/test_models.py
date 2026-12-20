@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from devices.enums import DeviceStatus
@@ -51,6 +52,15 @@ class ConnectionTest(TestCase):
 
     def test_link_to_peeringdb(self):
         self.assertIsNone(self.connection.link_to_peeringdb())
+
+    def test_mac_address(self):
+        for mac_address in ("00:1b:77:49:54:fd", "7D-54-E0-B5-20-17", "790e.0091.9c97"):
+            self.connection.mac_address = mac_address
+            self.connection.clean_fields()
+
+        self.connection.mac_address = "not-a-mac"
+        with self.assertRaises(ValidationError):
+            self.connection.clean_fields()
 
     def test__str__(self):
         self.assertEqual("Test on Test", str(self.connection))

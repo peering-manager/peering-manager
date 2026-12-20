@@ -15,10 +15,11 @@ you'll need:
 
 Peering Manager ships with [git pre-commit hooks](https://githooks.com/) that
 check for style compliance prior to committing changes. This helps avoid
-erroneous commits that result in CI test failures. You'll need `pre-commit`:
+erroneous commits that result in CI test failures. You'll need
+[`prek`](https://prek.j178.dev), which the `dev` dependency group installs:
 
 ```no-highlight
-$ pre-commit install
+$ uv run prek install
 ```
 
 ### Create a Python Virtual Environment
