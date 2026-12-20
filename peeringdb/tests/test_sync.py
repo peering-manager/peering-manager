@@ -39,6 +39,19 @@ class PeeringDBSyncTestCase(TestCase):
             int(time_of_sync.timestamp()),
         )
 
+    def test_unknown_object_marked_deleted_is_skipped(self):
+        data = [
+            {"id": 1, "name": "Gone", "updated": "2021-01-01T00:00:00Z", "status": "deleted"},
+            {"id": 2, "name": "New", "updated": "2021-01-01T00:00:00Z", "status": "ok"},
+        ]
+        response = MockedResponse(content={"data": data, "meta": {}})
+
+        with patch("peeringdb.sync.requests.get", return_value=response):
+            changes = PeeringDB().synchronise_objects("org", Organization)
+
+        self.assertEqual((1, 0, 0), changes)
+        self.assertEqual([2], list(Organization.objects.values_list("pk", flat=True)))
+
     @patch("peeringdb.sync.requests.get", side_effect=mocked_synchronisation)
     def test_update_local_database(self, *_):
         sync_result = PeeringDB().update_local_database()
