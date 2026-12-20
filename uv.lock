@@ -1062,7 +1062,7 @@ wheels = [
 
 [[package]]
 name = "peering-manager"
-version = "1.11.2.dev0"
+version = "1.11.2"
 source = { virtual = "." }
 dependencies = [
     { name = "django" },
