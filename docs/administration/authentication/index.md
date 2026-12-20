@@ -49,7 +49,7 @@ process. These headers can be customized like the `REMOTE_USER` header.
     For instance, gunicorn v22.0 and later silently drops HTTP headers
     containing underscores. This behavior can be disabled by changing
     gunicorn's
-    [`header_map`](https://docs.gunicorn.org/en/stable/settings.html#header-map)
+    [`header_map`](https://gunicorn.org/reference/settings/#header_map)
     setting to `dangerous`.
 
 ### Single Sign-On (SSO)
