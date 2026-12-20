@@ -1,4 +1,3 @@
-import contextlib
 import ipaddress
 
 import django_filters
@@ -23,6 +22,7 @@ from peering_manager.filtersets import (
     PeeringManagerModelFilterSet,
 )
 from peeringdb.models import Network, NetworkIXLan
+from utils.functions import parse_asn
 
 from .enums import (
     BGPGroupStatus,
@@ -62,8 +62,9 @@ class AutonomousSystemFilterSet(PeeringManagerModelFilterSet):
             return queryset
 
         qs_filter = Q(name__icontains=value) | Q(description__icontains=value) | Q(irr_as_set__icontains=value)
-        with contextlib.suppress(ValueError):
-            qs_filter |= Q(asn__startswith=int(value.strip()))
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(asn__startswith=asn)
 
         return queryset.filter(qs_filter)
 
@@ -165,6 +166,9 @@ class DirectPeeringSessionFilterSet(PeeringManagerModelFilterSet):
             | Q(router__name__icontains=value)
             | Q(router__hostname__icontains=value)
         )
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(autonomous_system__asn__startswith=asn)
         try:
             ip = ipaddress.ip_interface(value.strip())
             qs_filter |= Q(ip_address__host=str(ip)) | Q(local_ip_address__host=str(ip))
@@ -213,8 +217,9 @@ class InternetExchangeFilterSet(OrganisationalModelFilterSet):
         qs_filter = (
             Q(name__icontains=value) | Q(slug__icontains=value) | Q(local_autonomous_system__name__icontains=value)
         )
-        with contextlib.suppress(ValueError):
-            qs_filter |= Q(local_autonomous_system__asn=int(value.strip()))
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(local_autonomous_system__asn=asn)
         return queryset.filter(qs_filter)
 
 
@@ -278,6 +283,9 @@ class InternetExchangePeeringSessionFilterSet(PeeringManagerModelFilterSet):
             | Q(ixp_connection__internet_exchange_point__name__icontains=value)
             | Q(ixp_connection__internet_exchange_point__slug__icontains=value)
         )
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(autonomous_system__asn__startswith=asn)
         try:
             ip = ipaddress.ip_interface(value.strip())
             qs_filter |= Q(ip_address__host=str(ip))
@@ -386,8 +394,9 @@ class PeeringRequestFilterSet(PeeringManagerModelFilterSet):
         if not value.strip():
             return queryset
         qs_filter = Q(decision_comment__icontains=value)
-        with contextlib.suppress(ValueError):
-            qs_filter |= Q(requesting_asn=int(value.strip()))
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(requesting_asn=asn)
         return queryset.filter(qs_filter)
 
 

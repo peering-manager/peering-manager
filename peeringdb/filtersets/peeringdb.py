@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import contextlib
 import ipaddress
 from typing import TYPE_CHECKING, Any
 
 import django_filters
 from django.db.models import F, Q
+
+from utils.functions import parse_asn
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -145,8 +146,9 @@ class NetworkFilterSet(django_filters.FilterSet):
             return queryset
 
         qs_filter = Q(name__icontains=value) | Q(irr_as_set__icontains=value)
-        with contextlib.suppress(ValueError):
-            qs_filter |= Q(asn=int(value.strip()))
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(asn=asn)
 
         return queryset.filter(qs_filter)
 
@@ -218,8 +220,9 @@ class NetworkIXLanFilterSet(django_filters.FilterSet):
             return queryset
 
         qs_filter = Q(net__name__icontains=value)
-        with contextlib.suppress(ValueError):
-            qs_filter |= Q(asn=int(value.strip()))
+        asn = parse_asn(value)
+        if asn is not None:
+            qs_filter |= Q(asn=asn)
         try:
             ip = ipaddress.ip_address(value.strip())
             if ip.version == 6:
