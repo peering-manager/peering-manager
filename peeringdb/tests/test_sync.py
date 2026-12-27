@@ -51,6 +51,21 @@ class PeeringDBSyncTestCase(TestCase):
         self.assertEqual(220, netixlan.net_side_id)
         self.assertEqual(909, netixlan.ix_side_id)
 
+    def test_synchronise_objects_deleted_objects(self):
+        result = {
+            "meta": {},
+            "data": [
+                {"id": 2, "name": "New", "status": "ok"},
+                # Never cached locally, so it is neither created nor counted
+                {"id": 3, "name": "Gone", "status": "deleted"},
+            ],
+        }
+        with patch.object(PeeringDB, "lookup", return_value=result):
+            changes = PeeringDB().synchronise_objects("org", Organization)
+
+        self.assertEqual((1, 0, 0), changes)
+        self.assertEqual([2], list(Organization.objects.values_list("pk", flat=True)))
+
     def test_clear_local_database(self):
         try:
             PeeringDB().clear_local_database()

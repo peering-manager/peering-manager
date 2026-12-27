@@ -186,7 +186,9 @@ class PeeringDB:
         except FieldDoesNotExist:
             logger.error(f"field: {name} not in model: {model._meta.verbose_name.lower()}")
 
-    def _process_object(self, model: type[BaseModel], data: dict[str, Any]) -> tuple[BaseModel, ObjectChangeAction]:
+    def _process_object(
+        self, model: type[BaseModel], data: dict[str, Any]
+    ) -> tuple[BaseModel | None, ObjectChangeAction | None]:
         """
         Synchronises a single object.
         """
@@ -202,6 +204,9 @@ class PeeringDB:
                 local_object.delete()
                 return None, action
         except model.DoesNotExist:
+            # Deleted in PeeringDB and never cached locally, nothing to do
+            if action == ObjectChangeAction.DELETE:
+                return None, None
             action = ObjectChangeAction.CREATE
             local_object = model()
 
