@@ -131,6 +131,9 @@ def mac(value, format=""):
             v = netaddr.EUI(value)
         except netaddr.core.AddrFormatError as e:
             raise ValueError("value is not a valid mac address") from e
+    elif isinstance(value, netaddr.EUI):
+        # Format a copy so the caller's object keeps its own dialect
+        v = netaddr.EUI(value)
     else:
         v = value
 
