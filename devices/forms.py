@@ -5,7 +5,7 @@ from taggit.forms import TagField
 
 from bgp.models import Community
 from core.forms import PushedDataMixin, SynchronisedDataMixin
-from extras.netbox import NetBox
+from extras.netbox import NetBox, NetBoxError
 from peering.models import AutonomousSystem
 from peering_manager.forms import (
     PeeringManagerModelFilterSetForm,
@@ -165,28 +165,38 @@ class RouterForm(PushedDataMixin, PeeringManagerModelForm):
         super().__init__(*args, **kwargs)
 
         if settings.NETBOX_API:
-            choices = []
-            for device in NetBox().get_devices():
-                try:
-                    choices.append((device.id, device.display))
-                except AttributeError:
-                    # Fallback to hold API attribute
-                    choices.append((device.id, device.display_name))
-
-            self.fields["netbox_device_id"] = forms.ChoiceField(
-                required=False,
-                label="NetBox device",
-                choices=[(0, "---------"), *choices],
-                widget=StaticSelect,
-            )
-            self.fields["netbox_device_id"].widget.attrs["class"] = " ".join(
-                [
-                    self.fields["netbox_device_id"].widget.attrs.get("class", ""),
-                    "form-control",
-                ]
-            ).strip()
+            self._set_device_choices("netbox_device_id", "NetBox", NetBox(), int, 0)
         else:
             self.fields["netbox_device_id"].widget = forms.HiddenInput()
+
+    def _set_device_choices(self, field_name, label, source, coerce, empty_value):
+        """
+        Replace a device ID field by a list of the devices known by `source`.
+
+        If devices cannot be listed, the field stays an input: routers must remain
+        editable and an existing link must not be lost while `source` is unavailable.
+        """
+        try:
+            choices = {str(pk): name for pk, name in source.get_device_choices()}
+        except NetBoxError:
+            self.fields[field_name].help_text = f"Cannot list devices from {label}, enter a device ID instead"
+            return
+
+        # A linked device can be out of the scope of the listed ones
+        linked_device = getattr(self.instance, field_name)
+        if linked_device:
+            choices.setdefault(str(linked_device), str(linked_device))
+
+        widget = StaticSelect()
+        widget.attrs["class"] = f"{widget.attrs['class']} form-control"
+        self.fields[field_name] = forms.TypedChoiceField(
+            required=False,
+            label=f"{label} device",
+            choices=[("" if empty_value is None else empty_value, "---------"), *choices.items()],
+            coerce=coerce,
+            empty_value=empty_value,
+            widget=widget,
+        )
 
     class Meta:
         model = Router

@@ -159,6 +159,14 @@ The API token registered in the NetBox instance to be used in queries.
 
 ---
 
+## NETBOX_API_TIMEOUT
+
+Default: `10`
+
+The amount of time (in seconds) to wait for an answer from the NetBox API.
+
+---
+
 ## NETBOX_API_THREADING
 
 Default: `False`
@@ -192,4 +200,5 @@ Default: `[]` (empty list)
 
 The tags that devices must have in the NetBox instance from which incoming
 webhooks will be processed. As soon as one tag matches, the webhook will be
-accepted.
+accepted. The list of devices proposed in the router form only contains devices
+having all these tags.

@@ -239,10 +239,9 @@ REQUESTS_USER_AGENT = getattr(configuration, "REQUESTS_USER_AGENT", f"PeeringMan
 
 # NetBox API configuration
 NETBOX_API = getattr(configuration, "NETBOX_API", "")
-NETBOX_URL = NETBOX_API.strip("/")
-if NETBOX_URL.endswith("/api"):
-    NETBOX_URL = NETBOX_URL[:-3]
+NETBOX_URL = NETBOX_API.rstrip("/").removesuffix("/api").rstrip("/")
 NETBOX_API_TOKEN = getattr(configuration, "NETBOX_API_TOKEN", "")
+NETBOX_API_TIMEOUT = getattr(configuration, "NETBOX_API_TIMEOUT", 10)
 NETBOX_API_THREADING = getattr(configuration, "NETBOX_API_THREADING", False)
 NETBOX_API_VERIFY_SSL = getattr(configuration, "NETBOX_API_VERIFY_SSL", True)
 NETBOX_DEVICE_ROLES = getattr(configuration, "NETBOX_DEVICE_ROLES", ["router", "firewall"])

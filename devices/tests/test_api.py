@@ -1,3 +1,8 @@
+import copy
+import json
+from pathlib import Path
+
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
@@ -258,3 +263,131 @@ class RouterTest(APIViewTestCases.View):
         self.assertHttpStatus(response, status.HTTP_200_OK)
         with self.assertRaises(Router.DoesNotExist):
             Router.objects.get(netbox_device_id=1)
+
+
+class UpdateFromNetBoxTest(APITestCase):
+    """
+    The webhook is a body sent by NetBox 4.7, see `docs/integrations/netbox.md`.
+    """
+
+    device_id = 4
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.platform = Platform.objects.get(name="Juniper Junos")
+        cls.webhook = json.loads(Path("extras/tests/fixtures/netbox/device_webhook.json").read_text())
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+        self.url = reverse("devices-api:router-update-from-netbox")
+
+    def _post(self, event="created", object_type="dcim.device", **data):
+        body = copy.deepcopy(self.webhook)
+        body["event"] = event
+        body["object_type"] = object_type
+        body["data"].update(data)
+        return self.client.post(self.url, **self.header, data=body, format="json")
+
+    def test_created(self):
+        self.assertHttpStatus(self._post(), status.HTTP_201_CREATED)
+
+        router = Router.objects.get(netbox_device_id=self.device_id)
+        self.assertEqual("nb-hook-a.example.net", router.name)
+        self.assertEqual(self.platform, router.platform)
+        self.assertEqual(DeviceStatus.ENABLED, router.status)
+        self.assertEqual({"from": "netbox"}, router.local_context_data)
+
+    def test_created_without_platform(self):
+        self.assertHttpStatus(self._post(platform=None), status.HTTP_201_CREATED)
+        self.assertIsNone(Router.objects.get(netbox_device_id=self.device_id).platform)
+
+    def test_device_role_is_still_accepted(self):
+        body = copy.deepcopy(self.webhook)
+        body["data"]["device_role"] = body["data"].pop("role")
+        response = self.client.post(self.url, **self.header, data=body, format="json")
+        self.assertHttpStatus(response, status.HTTP_201_CREATED)
+
+    def test_no_role(self):
+        body = copy.deepcopy(self.webhook)
+        del body["data"]["role"]
+        response = self.client.post(self.url, **self.header, data=body, format="json")
+        self.assertHttpStatus(response, status.HTTP_400_BAD_REQUEST)
+
+    def test_other_object_type(self):
+        self.assertHttpStatus(self._post(object_type="virtualization.virtualmachine"), status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Router.objects.exists())
+
+    def test_other_model_from_older_netbox(self):
+        body = copy.deepcopy(self.webhook)
+        del body["object_type"]
+        body["model"] = "virtualmachine"
+        response = self.client.post(self.url, **self.header, data=body, format="json")
+        self.assertHttpStatus(response, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Router.objects.exists())
+
+    def test_body_without_object_type(self):
+        body = copy.deepcopy(self.webhook)
+        del body["object_type"]
+        response = self.client.post(self.url, **self.header, data=body, format="json")
+        self.assertHttpStatus(response, status.HTTP_201_CREATED)
+
+    def test_name_used_by_unrelated_router(self):
+        Router.objects.create(name="nb-hook-a.example.net", hostname="nb-hook-a.example.net")
+
+        self.assertHttpStatus(self._post(), status.HTTP_409_CONFLICT)
+        self.assertFalse(Router.objects.filter(netbox_device_id=self.device_id).exists())
+
+    @override_settings(NETBOX_TAGS={"peering", "unknown"})
+    def test_matching_tag(self):
+        self.assertHttpStatus(self._post(), status.HTTP_201_CREATED)
+
+    @override_settings(NETBOX_TAGS={"unknown"})
+    def test_no_matching_tag(self):
+        self.assertHttpStatus(self._post(), status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Router.objects.exists())
+
+    @override_settings(NETBOX_TAGS={"peering"})
+    def test_no_tags_in_body(self):
+        body = copy.deepcopy(self.webhook)
+        del body["data"]["tags"]
+        response = self.client.post(self.url, **self.header, data=body, format="json")
+        self.assertHttpStatus(response, status.HTTP_400_BAD_REQUEST)
+
+    def test_role_not_in_scope(self):
+        role = {"slug": "switch"}
+        self.assertHttpStatus(self._post(role=role), status.HTTP_400_BAD_REQUEST)
+
+    def test_updated(self):
+        self._post()
+
+        self.assertHttpStatus(self._post(event="updated", status={"value": "offline"}), status.HTTP_200_OK)
+        self.assertEqual(DeviceStatus.DISABLED, Router.objects.get(netbox_device_id=self.device_id).status)
+
+    def test_updated_keeps_maintenance(self):
+        self._post()
+        router = Router.objects.get(netbox_device_id=self.device_id)
+        router.status = DeviceStatus.MAINTENANCE
+        router.save()
+
+        self.assertHttpStatus(self._post(event="updated", platform=None), status.HTTP_200_OK)
+        router.refresh_from_db()
+        self.assertEqual(DeviceStatus.MAINTENANCE, router.status)
+        self.assertIsNone(router.platform)
+
+    def test_deleted(self):
+        self._post()
+
+        self.assertHttpStatus(self._post(event="deleted"), status.HTTP_200_OK)
+        self.assertFalse(Router.objects.exists())
+
+    def test_deleted_router_with_tags(self):
+        self._post()
+        Router.objects.get(netbox_device_id=self.device_id).tags.add("tag")
+
+        self.assertHttpStatus(self._post(event="deleted"), status.HTTP_200_OK)
+        self.assertFalse(Router.objects.exists())
+
+    def test_deleted_unknown_device(self):
+        self.assertHttpStatus(self._post(event="deleted"), status.HTTP_404_NOT_FOUND)

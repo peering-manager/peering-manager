@@ -1,0 +1,119 @@
+{
+  "data": {
+    "airflow": null,
+    "asset_tag": null,
+    "cluster": null,
+    "comments": "",
+    "config_context": {
+      "from": "netbox"
+    },
+    "config_template": null,
+    "console_port_count": 0,
+    "console_server_port_count": 0,
+    "cooling_intake_count": 0,
+    "cooling_method": null,
+    "cooling_outflow_count": 0,
+    "created": "2026-11-02T23:20:37.767840Z",
+    "custom_fields": {},
+    "description": "",
+    "device_bay_count": 0,
+    "device_type": {
+      "description": "",
+      "device_count": 4,
+      "display": "MX204",
+      "id": 1,
+      "manufacturer": {
+        "description": "",
+        "display": "Juniper",
+        "id": 1,
+        "name": "Juniper",
+        "slug": "juniper",
+        "url": "/api/dcim/manufacturers/1/"
+      },
+      "model": "MX204",
+      "slug": "mx204",
+      "url": "/api/dcim/device-types/1/"
+    },
+    "display": "nb-hook-a.example.net",
+    "display_url": "/dcim/devices/4/",
+    "face": null,
+    "front_port_count": 0,
+    "id": 4,
+    "interface_count": 0,
+    "inventory_item_count": 0,
+    "last_updated": "2026-11-02T23:20:37.767862Z",
+    "latitude": null,
+    "local_context_data": {
+      "from": "netbox"
+    },
+    "location": null,
+    "longitude": null,
+    "module_bay_count": 0,
+    "name": "nb-hook-a.example.net",
+    "oob_ip": null,
+    "owner": null,
+    "parent_device": null,
+    "platform": {
+      "_depth": 0,
+      "description": "",
+      "device_count": 0,
+      "display": "Juniper Junos",
+      "id": 1,
+      "name": "Juniper Junos",
+      "slug": "juniper-junos",
+      "url": "/api/dcim/platforms/1/",
+      "virtualmachine_count": 0
+    },
+    "position": null,
+    "power_outlet_count": 0,
+    "power_port_count": 0,
+    "primary_ip": null,
+    "primary_ip4": null,
+    "primary_ip6": null,
+    "rack": null,
+    "rear_port_count": 0,
+    "role": {
+      "_depth": 0,
+      "description": "",
+      "device_count": 0,
+      "display": "Router",
+      "id": 1,
+      "name": "Router",
+      "slug": "router",
+      "url": "/api/dcim/device-roles/1/",
+      "virtualmachine_count": 0
+    },
+    "serial": "",
+    "site": {
+      "description": "",
+      "display": "POP1",
+      "id": 1,
+      "name": "POP1",
+      "slug": "pop1",
+      "url": "/api/dcim/sites/1/"
+    },
+    "status": {
+      "label": "Active",
+      "value": "active"
+    },
+    "tags": [
+      {
+        "color": "9e9e9e",
+        "display": "peering",
+        "display_url": "/extras/tags/1/",
+        "id": 1,
+        "name": "peering",
+        "slug": "peering",
+        "url": "/api/extras/tags/1/"
+      }
+    ],
+    "tenant": null,
+    "url": "/api/dcim/devices/4/",
+    "vc_position": null,
+    "vc_priority": null,
+    "virtual_chassis": null
+  },
+  "event": "created",
+  "object_type": "dcim.device",
+  "timestamp": "2026-11-02T23:20:37.974469+00:00"
+}

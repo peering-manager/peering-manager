@@ -136,6 +136,7 @@ LOGGING = {
 * `peering.manager.auth.*` - Authentication events
 * `peering.manager.api.views.*` - Views which handle logic for the REST API
 * `peering.manager.napalm` - NAPALM operations
+* `peering.manager.netbox` - NetBox API queries
 * `peering.manager.views.*` - Views which handle logic for the web UI
 
 ---
