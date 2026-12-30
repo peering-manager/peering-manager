@@ -53,6 +53,10 @@ class AutonomousSystemTestCase(TestCase, BaseFilterSetTests):
         self.assertEqual(self.filterset(params, self.queryset).qs.count(), 1)
         params = {"q": "AS-SET-1"}
         self.assertEqual(self.filterset(params, self.queryset).qs.count(), 1)
+        params = {"q": "AS64501"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 1)
+        params = {"q": "as6450"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 3)
 
     def test_asn(self):
         params = {"asn": [64501]}
@@ -173,6 +177,16 @@ class DirectPeeringSessionTestCase(TestCase, BaseFilterSetTests):
     def test_q(self):
         params = {"q": "TRANSIT-0001"}
         self.assertEqual(self.filterset(params, self.queryset).qs.count(), 1)
+        params = {"q": "64502"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 3)
+        params = {"q": "AS64502"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 3)
+        params = {"q": "64501"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 0)
+        params = {"q": "AS6450"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 3)
+        params = {"q": "AS6460"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 0)
 
     def test_address_family(self):
         params = {"address_family": 4}
@@ -337,6 +351,16 @@ class InternetExchangePeeringSessionTestCase(TestCase, BaseFilterSetTests):
     def test_q(self):
         params = {"q": "IXP-0001"}
         self.assertEqual(self.filterset(params, self.queryset).qs.count(), 1)
+        params = {"q": "64501"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 3)
+        params = {"q": "as64501"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 3)
+        params = {"q": "64500"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 0)
+        params = {"q": "AS6450"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 3)
+        params = {"q": "AS6460"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 0)
 
     def test_address_family(self):
         params = {"address_family": 4}
@@ -520,6 +544,8 @@ class PeeringRequestTestCase(TestCase, BaseFilterSetTests):
 
     def test_q(self):
         params = {"q": "64501"}
+        self.assertEqual(self.filterset(params, self.queryset).qs.count(), 1)
+        params = {"q": "AS64501"}
         self.assertEqual(self.filterset(params, self.queryset).qs.count(), 1)
 
     def test_status(self):

@@ -24,6 +24,7 @@ __all__ = (
     "is_taggable",
     "merge_hash",
     "normalize_querydict",
+    "parse_asn",
     "serialize_object",
     "sha256_hash",
     "shallow_compare_dict",
@@ -59,6 +60,20 @@ def normalize_querydict(querydict):
     mechanism which preserves multiple values.
     """
     return {k: v if len(v) > 1 else v[0] for k, v in querydict.lists()}
+
+
+def parse_asn(value):
+    """
+    Returns the ASN in `value` as an integer, accepting an optional `AS` prefix in
+    any case (e.g. `64512`, `AS64512`, `as64512`), or `None` if it is not an ASN.
+    """
+    value = value.strip()
+    if value[:2].lower() == "as":
+        value = value[2:]
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
 
 def generate_signature(data, secret):
