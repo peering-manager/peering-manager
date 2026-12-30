@@ -270,6 +270,18 @@ class Jinja2FilterTestCase(TestCase):
         with self.assertRaises(ValueError):
             self.assertEqual("", FILTER_DICT["mac"](""))
 
+    def test_mac_without_address(self):
+        # A connection without a MAC address gives an empty string, in every format
+        connection = Connection(vlan=10)
+        for format in ("", "cisco", "bare"):
+            with self.subTest(format=format):
+                self.assertEqual("", FILTER_DICT["mac"](connection, format=format))
+                self.assertEqual("", FILTER_DICT["mac"](None, format=format))
+        self.assertEqual(
+            "MAC address: ",
+            render_jinja2("MAC address: {{ connection | mac }}", {"connection": connection}),
+        )
+
     def test_inherited_status(self):
         self.assertEqual(BGPSessionStatus.ENABLED, FILTER_DICT["inherited_status"](self.session6))
         self.router.status = DeviceStatus.MAINTENANCE

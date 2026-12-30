@@ -126,6 +126,10 @@ def mac(value, format=""):
     if hasattr(value, "mac_address"):
         return mac(value.mac_address, format=format)
 
+    # A connection without a MAC address
+    if value is None:
+        return ""
+
     if isinstance(value, str):
         try:
             v = netaddr.EUI(value)
