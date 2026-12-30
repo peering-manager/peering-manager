@@ -114,4 +114,5 @@ class ConnectionTestCase(ViewTestCases.ContextualObjectViewTestCase):
             "tags": [],
         }
 
-        cls.bulk_edit_data = {"status": ConnectionStatus.DISABLED}
+        # The unselected (last) connection is already disabled
+        cls.bulk_edit_data = {"status": ConnectionStatus.DISABLED, "description": "New description"}

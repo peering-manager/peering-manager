@@ -156,7 +156,10 @@ class DirectPeeringSessionTest(TestCase):
             self.assertEqual(567_257, self.session.received_prefix_count)
 
     def test_verify_ip_addresses_inputs(self):
-        with self.assertRaises(ValidationError, msg="cannot be the same as remote IP address"):
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Local IP address 2001:db8:1::1/64 cannot be the same as remote IP address 2001:db8:1::1/64",
+        ):
             DirectPeeringSession(
                 local_autonomous_system=self.local_as,
                 autonomous_system=self.autonomous_system,
@@ -165,7 +168,9 @@ class DirectPeeringSessionTest(TestCase):
                 ip_address="2001:db8:1::1/64",
             ).clean()
 
-        with self.assertRaises(ValidationError, msg="don't belong to the same subnet"):
+        with self.assertRaisesMessage(
+            ValidationError, "2001:db8:1::1/64 and 2001:db8:0:1::1:1/64 don't belong to the same subnet"
+        ):
             DirectPeeringSession(
                 local_autonomous_system=self.local_as,
                 autonomous_system=self.autonomous_system,
@@ -174,7 +179,7 @@ class DirectPeeringSessionTest(TestCase):
                 ip_address="2001:db8:0:1::1:1/64",
             ).clean()
 
-        with self.assertRaises(ValidationError, msg="is a network address"):
+        with self.assertRaisesMessage(ValidationError, "IP address 192.0.2.0/24 is a network address"):
             DirectPeeringSession(
                 local_autonomous_system=self.local_as,
                 autonomous_system=self.autonomous_system,
@@ -183,7 +188,7 @@ class DirectPeeringSessionTest(TestCase):
                 ip_address="192.0.2.1/24",
             ).clean()
 
-        with self.assertRaises(ValidationError, msg="is a network address"):
+        with self.assertRaisesMessage(ValidationError, "IP address 192.0.2.0/24 is a network address"):
             DirectPeeringSession(
                 local_autonomous_system=self.local_as,
                 autonomous_system=self.autonomous_system,
@@ -192,7 +197,7 @@ class DirectPeeringSessionTest(TestCase):
                 ip_address="192.0.2.0/24",
             ).clean()
 
-        with self.assertRaises(ValidationError, msg="is a broadcast address"):
+        with self.assertRaisesMessage(ValidationError, "IP address 192.0.2.255/24 is a broadcast address"):
             DirectPeeringSession(
                 local_autonomous_system=self.local_as,
                 autonomous_system=self.autonomous_system,
@@ -201,7 +206,7 @@ class DirectPeeringSessionTest(TestCase):
                 ip_address="192.0.2.1/24",
             ).clean()
 
-        with self.assertRaises(ValidationError, msg="is a broadcast address"):
+        with self.assertRaisesMessage(ValidationError, "IP address 192.0.2.255/24 is a broadcast address"):
             DirectPeeringSession(
                 local_autonomous_system=self.local_as,
                 autonomous_system=self.autonomous_system,

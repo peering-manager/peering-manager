@@ -1,6 +1,7 @@
 import uuid
 
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -51,6 +52,7 @@ class DataFileTestCase(
     ViewTestCases.ListObjectsViewTestCase,
     ViewTestCases.GetObjectViewTestCase,
     ViewTestCases.DeleteObjectViewTestCase,
+    ViewTestCases.BulkDeleteObjectsViewTestCase,
 ):
     model = DataFile
 
@@ -84,6 +86,16 @@ class DataFileTestCase(
             ),
         ]
         DataFile.objects.bulk_create(data_files)
+
+
+class JobTestCase(ViewTestCases.ListObjectsViewTestCase, ViewTestCases.BulkDeleteObjectsViewTestCase):
+    model = Job
+
+    @classmethod
+    def setUpTestData(cls):
+        object_type = ContentType.objects.get_for_model(Job)
+        for i in range(1, 4):
+            Job.objects.create(name=f"Job {i}", object_type=object_type, user=None, job_id=uuid.uuid4())
 
 
 class ObjectChangeTestCase(ViewTestCases.ReadOnlyObjectViewTestCase):

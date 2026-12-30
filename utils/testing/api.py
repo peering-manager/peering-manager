@@ -112,6 +112,7 @@ class APIViewTestCases:
             url = self._get_list_url()
             response = self.client.get(url, **self.header)
 
+            self.assertHttpStatus(response, status.HTTP_200_OK)
             self.assertEqual(len(response.data["results"]), self.model.objects.count())
 
         def test_list_objects_brief(self):
@@ -185,7 +186,7 @@ class APIViewTestCases:
             instance.refresh_from_db()
             self.assertInstanceEqual(
                 instance,
-                self.update_data,
+                update_data,
                 exclude=self.validation_excluded_fields,
                 api=True,
             )

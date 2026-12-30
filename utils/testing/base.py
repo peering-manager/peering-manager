@@ -108,7 +108,7 @@ class ModelTestCase(TestCase):
         perms = []
         for name in names:
             perms.append(f"{self.model._meta.app_label}.{name}_{self.model._meta.model_name}")
-        super().add_permissions(*perms)
+        super().remove_permissions(*perms)
 
     def _get_queryset(self):
         """
