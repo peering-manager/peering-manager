@@ -1,5 +1,6 @@
 import ipaddress
 import json
+from unittest.mock import patch
 
 import yaml
 from django.contrib.contenttypes.models import ContentType
@@ -12,7 +13,7 @@ from devices.models import Configuration, Platform, Router
 from extras.models import ExportTemplate, Tag
 from messaging.models import Contact, ContactAssignment, ContactRole, Email
 from net.enums import ConnectionStatus
-from net.models import Connection
+from net.models import BFD, Connection
 from peering.enums import BGPGroupStatus, BGPSessionStatus
 from peering.models import (
     AutonomousSystem,
@@ -21,8 +22,14 @@ from peering.models import (
     InternetExchange,
     InternetExchangePeeringSession,
 )
+from peering.tests.mocked_data import mocked_subprocess_popen, mocked_subprocess_popen_as_list
+from peering.tests.test_services import PeeringServicesTestMixin
 from peering_manager.enums import IPFamily
 from peering_manager.jinja2 import FILTER_DICT, render_jinja2
+from peeringdb.enums import Protocol
+from peeringdb.models import InternetExchange as PeeringDBInternetExchange
+from peeringdb.models import IXLan, IXLanPrefix, NetworkIXLan
+from peeringdb.models import Organization as PeeringDBOrganization
 
 
 class Jinja2SandboxTestCase(TestCase):
@@ -468,7 +475,7 @@ class Jinja2FilterTestCase(TestCase):
         self.assertIsNone(FILTER_DICT["contact"](self.session6, "test"))
         self.assertRaises(AttributeError, FILTER_DICT["contact"], self.router, "test")
 
-    def connections(self):
+    def test_connections(self):
         self.assertEqual(1, FILTER_DICT["connections"](self.ixp).count())
         self.assertEqual(1, FILTER_DICT["connections"](self.router).count())
         self.assertRaises(AttributeError, FILTER_DICT["connections"], self.a_s)
@@ -514,11 +521,85 @@ class Jinja2FilterTestCase(TestCase):
         self.assertEqual(1, FILTER_DICT["ixp_peers"](self.router).count())
         self.assertEqual(1, FILTER_DICT["ixp_peers"](self.router, "test-ixp").count())
 
-    def test_prefix_list(self):
-        pass
+    @patch("peering.functions.subprocess.Popen", side_effect=mocked_subprocess_popen)
+    def test_prefix_list(self, mocked_popen):
+        a_s = AutonomousSystem.objects.create(asn=65537, name="Mocked", irr_as_set="AS-MOCKED")
+        self.assertEqual(
+            {
+                "ipv6": [{"prefix": "2001:db8::/32", "exact": True}],
+                "ipv4": [{"prefix": "203.0.113.0/24", "exact": True}],
+            },
+            FILTER_DICT["prefix_list"](a_s),
+        )
+        # The prefixes are now stored, so the next calls must not call the resolver again
+        calls = mocked_popen.call_count
+        self.assertEqual([{"prefix": "2001:db8::/32", "exact": True}], FILTER_DICT["prefix_list"](a_s, family=6))
+        self.assertEqual([{"prefix": "203.0.113.0/24", "exact": True}], FILTER_DICT["prefix_list"](a_s, family=4))
+        self.assertEqual(calls, mocked_popen.call_count)
 
-    def test_as_list(self):
-        pass
+        # An AS-SET without any prefix gives empty lists
+        empty = AutonomousSystem.objects.create(asn=65538, name="Empty", irr_as_set="AS-NOPREFIXES")
+        self.assertEqual({"ipv6": [], "ipv4": []}, FILTER_DICT["prefix_list"](empty))
+        self.assertEqual([], FILTER_DICT["prefix_list"](empty, family=6))
+        self.assertEqual([], FILTER_DICT["prefix_list"](empty, family=4))
+
+        # A failing IRR lookup does not raise: the filter returns empty lists and `prefixes_updated` stays unset, so a
+        # later call retries
+        failing = AutonomousSystem.objects.create(asn=65539, name="Failing", irr_as_set="AS-ERROR")
+        self.assertEqual({"ipv6": [], "ipv4": []}, FILTER_DICT["prefix_list"](failing))
+        failing.refresh_from_db()
+        self.assertIsNone(failing.prefixes_updated)
+
+        # Only AS and IXP have prefixes
+        with self.assertRaises(ValueError):
+            FILTER_DICT["prefix_list"](self.router)
+
+    def test_prefix_list_ixp(self):
+        # Not linked to PeeringDB
+        self.assertEqual({}, FILTER_DICT["prefix_list"](self.ixp))
+        self.assertEqual([], FILTER_DICT["prefix_list"](self.ixp, family=6))
+        self.assertEqual([], FILTER_DICT["prefix_list"](self.ixp, family=4))
+
+        org = PeeringDBOrganization.objects.create(name="Org")
+        pdb_ix = PeeringDBInternetExchange.objects.create(name="PDB IX", org=org)
+        ixlan = IXLan.objects.create(ix=pdb_ix, name="LAN")
+        IXLanPrefix.objects.create(prefix="2001:db8:1::/64", protocol=Protocol.IPV6, ixlan=ixlan)
+        IXLanPrefix.objects.create(prefix="192.0.2.0/24", protocol=Protocol.IPV4, ixlan=ixlan)
+        linked = InternetExchange.objects.create(
+            local_autonomous_system=self.local_as,
+            name="Linked IXP",
+            slug="linked-ixp",
+            peeringdb_ixlan=ixlan,
+        )
+        self.assertEqual(
+            {"ipv6": ["2001:db8:1::/64"], "ipv4": ["192.0.2.0/24"]},
+            FILTER_DICT["prefix_list"](linked),
+        )
+        self.assertEqual(["2001:db8:1::/64"], FILTER_DICT["prefix_list"](linked, family=6))
+        self.assertEqual(["192.0.2.0/24"], FILTER_DICT["prefix_list"](linked, family=4))
+
+    @patch("peering.functions.subprocess.Popen", side_effect=mocked_subprocess_popen_as_list)
+    def test_as_list(self, mocked_popen):
+        a_s = AutonomousSystem.objects.create(asn=65535, name="Mocked", irr_as_set="AS-MOCKED")
+        # The AS is added to the list resolved from its AS-SET
+        self.assertEqual([65535, 65537, 65538, 65539], FILTER_DICT["as_list"](a_s))
+        # Stored on the AS, which is then reused instead of calling the resolver again
+        a_s.refresh_from_db()
+        self.assertEqual([65535, 65537, 65538, 65539], a_s.as_list)
+        calls = mocked_popen.call_count
+        self.assertEqual([65535, 65537, 65538, 65539], FILTER_DICT["as_list"](a_s))
+        self.assertEqual(calls, mocked_popen.call_count)
+
+        # Several AS-SETs are merged without duplicates
+        overlap = AutonomousSystem.objects.create(asn=65536, name="Overlap", irr_as_set="AS-MOCKED AS-MOCKED-OVERLAP")
+        self.assertEqual([65536, 65537, 65538, 65539, 65540], FILTER_DICT["as_list"](overlap))
+
+        # No AS-SET means an empty list
+        self.assertEqual([], FILTER_DICT["as_list"](AutonomousSystem.objects.create(asn=65540, name="None")))
+
+        # Only AS have an AS list
+        with self.assertRaises(ValueError):
+            FILTER_DICT["as_list"](self.router)
 
     def test_strip_irr_sources(self):
         result = FILTER_DICT["strip_irr_sources"](self.a_s)
@@ -728,11 +809,21 @@ class Jinja2FilterTestCase(TestCase):
         data = {"foo": "bar"}
         self.assertDictEqual(data, yaml.safe_load(FILTER_DICT["as_yaml"](data)))
         data = 1
-        self.assertEqual(data, json.loads(FILTER_DICT["as_json"](data)))
+        self.assertEqual(data, yaml.safe_load(FILTER_DICT["as_yaml"](data)))
         data = RoutingPolicy.objects.all()
-        self.assertIsInstance(json.loads(FILTER_DICT["as_json"](data)), list)
-        data = RoutingPolicy.objects.first()
-        self.assertIsInstance(json.loads(FILTER_DICT["as_json"](data)), dict)
+        loaded = yaml.safe_load(FILTER_DICT["as_yaml"](data))
+        self.assertIsInstance(loaded, list)
+        self.assertEqual(sorted(p.slug for p in data), sorted(i["slug"] for i in loaded))
+        data = RoutingPolicy.objects.get(slug="reject-all")
+        loaded = yaml.safe_load(FILTER_DICT["as_yaml"](data))
+        self.assertIsInstance(loaded, dict)
+        self.assertEqual("reject-all", loaded["slug"])
+        self.assertEqual("Reject All", loaded["name"])
+
+        # YAML specific options
+        self.assertEqual("a: 1\nb: 2\n", FILTER_DICT["as_yaml"]({"b": 2, "a": 1}))
+        self.assertEqual("b: 2\na: 1\n", FILTER_DICT["as_yaml"]({"b": 2, "a": 1}, sort_keys=False))
+        self.assertEqual("a:\n    b: 1\n", FILTER_DICT["as_yaml"]({"a": {"b": 1}}, indent=4))
 
     def test_indent(self):
         data = "a\nb\nc"
@@ -844,3 +935,109 @@ class Jinja2FilterTestCase(TestCase):
             password,
             FILTER_DICT["encrypt_password"](password, no_algo_router),
         )
+
+
+class Jinja2FilterEdgeCaseTestCase(TestCase):
+    """
+    How some filters handle awkward input.
+    """
+
+    def test_quote_embedded_quote_char(self):
+        # quote() does not escape the quote character when it appears in the value
+        # (documented in docs/templating/jinja2/filters.md)
+        self.assertEqual('"a"b"', FILTER_DICT["quote"]('a"b'))
+        self.assertEqual("'it's'", FILTER_DICT["quote"]("it's", "'"))
+
+    def test_unique_items_list(self):
+        # unique_items() on a list keeps the first item for each field value, in
+        # order, and skips items without the field
+        policies = [
+            RoutingPolicy(name="A", slug="a", weight=1),
+            RoutingPolicy(name="B", slug="b", weight=1),
+            Tag(name="No weight", slug="no-weight"),
+            RoutingPolicy(name="C", slug="c", weight=2),
+        ]
+        self.assertEqual(
+            [policies[0], policies[3]],
+            FILTER_DICT["unique_items"](policies, "weight"),
+        )
+        self.assertEqual([], FILTER_DICT["unique_items"]([], "weight"))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["unique_items"](12345, "weight")
+
+
+class Jinja2FilterPeeringDBTestCase(PeeringServicesTestMixin, TestCase):
+    """
+    Filters that rely on PeeringDB records. In the mixin, `affiliated_network` and
+    `peer_network` share one IXLAN and one facility, and `affiliated_as` is the
+    local AS of the IXP linked to that IXLAN.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.peer_as = AutonomousSystem.objects.create(asn=cls.peer_network.asn, name="Peer AS")
+        cls.peer_netixlan = NetworkIXLan.objects.get(net=cls.peer_network)
+        cls.router = Router.objects.create(name="bfd-router", hostname="bfd.example.com")
+        cls.bfd = BFD.objects.create(
+            name="Default",
+            slug="default",
+            minimum_transmit_interval=300,
+            minimum_receive_interval=300,
+            detection_multiplier=3,
+        )
+
+    def add_peer_sessions(self, **kwargs):
+        for address in ("192.0.2.1", "2001:db8::1"):
+            InternetExchangePeeringSession.objects.create(
+                autonomous_system=self.peer_as, ixp_connection=self.connection, ip_address=address, **kwargs
+            )
+
+    def test_ixps(self):
+        self.assertEqual([], list(FILTER_DICT["ixps"](self.peer_as, self.affiliated_as)))
+        self.add_peer_sessions()
+        self.assertEqual([self.ix], list(FILTER_DICT["ixps"](self.peer_as, self.affiliated_as)))
+        self.assertEqual([], list(FILTER_DICT["ixps"](self.affiliated_as, self.peer_as)))
+
+    def test_shared_ixps(self):
+        # The first call is the documented usage: autonomous_system | shared_ixps(local_as)
+        self.assertEqual([self.ix], list(FILTER_DICT["shared_ixps"](self.peer_as, self.affiliated_as)))
+        self.assertEqual([self.ix], list(FILTER_DICT["shared_ixps"](self.affiliated_as, self.peer_network)))
+        self.assertEqual([self.ix], list(FILTER_DICT["shared_ixps"](self.peer_network, self.affiliated_as)))
+        # With two autonomous systems, only IXPs whose local AS is `other` are returned
+        self.assertEqual([], list(FILTER_DICT["shared_ixps"](self.affiliated_as, self.peer_as)))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["shared_ixps"](self.peer_network, self.affiliated_network)
+
+    def test_shared_facilities(self):
+        for value, other in (
+            (self.affiliated_as, self.peer_as),
+            (self.affiliated_network, self.peer_network),
+            (self.peer_as, self.affiliated_network),
+        ):
+            with self.subTest(value=value, other=other):
+                self.assertEqual([self.facility], list(FILTER_DICT["shared_facilities"](value, other)))
+        for value, other in (("AS65000", self.peer_as), (self.peer_as, "AS65000")):
+            with self.subTest(value=value, other=other), self.assertRaises(ValueError):
+                FILTER_DICT["shared_facilities"](value, other)
+
+    def test_missing_sessions(self):
+        self.assertEqual([self.peer_netixlan], list(FILTER_DICT["missing_sessions"](self.peer_as, self.affiliated_as)))
+        self.assertEqual(
+            [self.peer_netixlan], list(FILTER_DICT["missing_sessions"](self.peer_as, self.affiliated_as, self.ix))
+        )
+        self.add_peer_sessions()
+        self.assertEqual([], list(FILTER_DICT["missing_sessions"](self.peer_as, self.affiliated_as)))
+        for value, other in (("AS65000", self.peer_network), (self.peer_network, "AS65000")):
+            with self.subTest(value=value, other=other), self.assertRaises(ValueError):
+                FILTER_DICT["missing_sessions"](value, other)
+
+    def test_bfds(self):
+        self.connection.router = self.router
+        self.connection.save()
+        self.assertEqual([], list(FILTER_DICT["bfds"](self.router)))
+        self.add_peer_sessions(bfd=self.bfd)
+        # Two sessions use the same BFD, it is returned once
+        self.assertEqual([self.bfd], list(FILTER_DICT["bfds"](self.router)))
+        with self.assertRaises(ValueError):
+            FILTER_DICT["bfds"](self.connection)
